@@ -1,0 +1,4 @@
+model,parameters,best_epoch,val_macro_f1,accuracy,macro_f1,f1_meningioma,f1_glioma,f1_pituitary
+mlp,8455171,13,0.5533,0.7143,0.5555,0.0000,0.7609,0.9057
+cnn,538851,5,0.8310,0.7965,0.7993,0.7159,0.7951,0.8871
+resnet18,11178051,6,0.9413,0.9502,0.9461,0.9043,0.9607,0.9732

@@ -1,0 +1,14 @@
+# Python 3.12, NVIDIA GPU with CUDA 12.6 build of PyTorch
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.14.1+cu126
+torchvision==0.29.1+cu126
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.10.0
+matplotlib==3.11.2
+opencv-python-headless==5.1.0.95
+h5py==3.16.0
+PyYAML==6.0.5
+# only for results.ipynb
+ipykernel==7.4.0
+nbconvert==7.18.0

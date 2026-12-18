@@ -1,0 +1,20 @@
+# Baseline: multilayer perceptron on flattened pixels
+name: mlp              # run name: results/<name>/, checkpoints/<name>.pt
+seed: 42
+
+data:
+  splits: splits.csv
+  image_dir: data/processed/images
+  image_size: 128      # flattened to 128 * 128 = 16384 inputs
+  channels: 1          # grayscale
+
+model:
+  type: mlp
+  hidden: [512, 128]  # sizes of the two hidden layers
+  dropout: 0.5
+
+train:
+  batch_size: 32
+  lr: 0.001
+  epochs: 30         # maximum number of epochs
+  patience: 7        # stop after this many epochs without a better val macro F1
