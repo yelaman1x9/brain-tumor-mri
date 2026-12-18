@@ -116,6 +116,19 @@ Useful options:
 - `evaluate.py --split val`: for experiments. The test set is meant to be used once per final model.
 - `python scripts/check_shapes.py --config configs/cnn.yaml`: prints the tensor shape after every layer.
 
+### Trained checkpoints
+
+To run the evaluation, demo and Grad-CAM without training, download the three checkpoints (78 MB) from the
+[v1.0 release](https://github.com/yelaman1x9/brain-tumor-mri/releases/tag/v1.0) into `checkpoints/`:
+
+```
+curl -L --create-dirs -o checkpoints/mlp.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v1.0/mlp.pt
+curl -L --create-dirs -o checkpoints/cnn.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v1.0/cnn.pt
+curl -L --create-dirs -o checkpoints/resnet18.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v1.0/resnet18.pt
+```
+
+In Windows PowerShell 5.1 type `curl.exe` instead of `curl`.
+
 ## Training setup
 
 | | MLP | CNN | ResNet18 |
@@ -143,11 +156,11 @@ train.py, evaluate.py, predict.py, gradcam.py
 splits.csv                fixed patient-level split
 results.ipynb             all results and figures in one notebook (reads results/, no training)
 results/gradcam/<model>/  slice, Grad-CAM heatmap and tumor mask side by side
-docs/report.pdf           short written report
+docs/report.docx          written report with 10 references (also as report.pdf)
 docs/presentation.pptx    slides for the defense with speaker notes (also as presentation.pdf)
 results/summary.csv, .md  comparison table
 results/<model>/          history.csv, curves.png, test_metrics.json, test_confusion_matrix.png,
                           test_confused_pairs.csv, test_predictions.csv, test_errors.png
 ```
 
-`data/` and `checkpoints/` are not in the repository.
+`data/` and `checkpoints/` are not in the repository; the checkpoints are attached to the release.
