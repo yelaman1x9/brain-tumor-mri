@@ -16,7 +16,7 @@ from src.train_utils import get_device, load_config, set_seed  # noqa: E402
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--config", nargs="+", default=["configs/mlp.yaml", "configs/cnn.yaml", "configs/resnet18.yaml"])
+    parser.add_argument("--config", nargs="+", default=["configs/mlp.yaml", "configs/cnn.yaml", "configs/resnet18.yaml", "configs/unet.yaml"])
     args = parser.parse_args()
 
     for path in args.config:
@@ -34,7 +34,7 @@ def main() -> None:
                 )
         with torch.no_grad():
             logits = model(images.to(get_device()))
-        assert logits.shape == (len(labels), 3)
+        assert len(logits) == len(labels)
 
 
 if __name__ == "__main__":

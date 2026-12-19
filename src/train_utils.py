@@ -61,9 +61,10 @@ def run_epoch(model, loader, device, optimizer=None):
     return metrics, y_true, probs
 
 
-def save_checkpoint(path: Path, model, cfg: dict, epoch: int, val_macro_f1: float) -> None:
+def save_checkpoint(path: Path, model, cfg: dict, epoch: int, val_macro_f1: float | None = None, **extra) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"model": model.state_dict(), "config": cfg, "epoch": epoch, "val_macro_f1": val_macro_f1}, path)
+    scores = extra if val_macro_f1 is None else {"val_macro_f1": val_macro_f1, **extra}
+    torch.save({"model": model.state_dict(), "config": cfg, "epoch": epoch, **scores}, path)
 
 
 def load_checkpoint(path, device) -> dict:

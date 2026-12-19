@@ -1,13 +1,21 @@
-# Brain tumor classification from MRI
+# Brain tumor classification and segmentation from MRI
 
-Course project (Deep Learning). Three PyTorch models classify T1-weighted contrast-enhanced
-MRI slices into **meningioma**, **glioma** and **pituitary tumor**:
+Course project (Deep Learning, PyTorch). Two questions about a T1-weighted contrast-enhanced MRI slice:
+
+- **Which tumor is it?** Classification into meningioma, glioma and pituitary tumor with three models.
+- **Where is it?** Segmentation with a U-Net written from scratch.
+
+![Demo: slice, tumor probability, answer](results/demo/243.png)
+
+Classification models:
 
 1. **MLP**: baseline on flattened pixels.
 2. **CNN**: own convolutional network, trained from scratch.
 3. **ResNet18**: pretrained on ImageNet and fine-tuned.
 
-## Results
+Segmentation model: **U-Net**, 7.8 million parameters, trained on the tumor masks of the dataset.
+
+## Classification results
 
 Test set: 462 images of 34 patients that were not used for training or model selection. The main metric is macro F1.
 
@@ -51,6 +59,25 @@ of the head. ResNet18 looks at the brain, but its 7×7 feature map gives only a 
 prediction therefore does not prove that the model used the tumor. For the CNN, Grad-CAM is also less exact: its
 linear layer has separate weights for every position, while Grad-CAM averages the gradient over positions.
 
+## Segmentation results (U-Net)
+
+Same patient split. Dice measures the overlap with the mask of the dataset: 0 = no overlap, 1 = identical.
+
+| Test set (462 images, 34 patients) | All | Meningioma | Glioma | Pituitary |
+|---|---|---|---|---|
+| Average Dice | **0.752** | 0.888 | 0.657 | 0.800 |
+
+Median Dice 0.848, average IoU 0.653. In 5% of the images the tumor is practically missed (Dice below 0.1).
+
+![Random test images](results/unet/test_examples.png)
+
+More pictures in `results/unet/`: `architecture.png` (scheme), `progress.png` (how the prediction improves during
+training), `test_dice.png`, `test_worst.png`, `gradcam_vs_unet.png`.
+
+The hottest point of the ResNet18 Grad-CAM is inside the tumor in 13% of the test images, for the U-Net in 90%.
+This is not a fair competition: the U-Net learned from masks, ResNet18 only from class labels.
+Every image in the dataset contains a tumor, so the U-Net was never tested on healthy brains.
+
 ## Data
 
 [Figshare brain tumor dataset](https://figshare.com/articles/dataset/brain_tumor_dataset/1512427)
@@ -89,6 +116,7 @@ Check the GPU: `python -c "import torch; print(torch.cuda.is_available())"`
 ```
 python scripts/download_data.py    # downloads 880 MB from Figshare, checks MD5, unpacks to data/raw
 python scripts/prepare_data.py     # .mat -> 16-bit PNG + data/processed/metadata.csv, prints a data report
+python scripts/prepare_masks.py    # tumor masks for the U-Net -> data/processed/masks
 python scripts/make_splits.py      # recreates splits.csv (already in the repository, same result)
 ```
 
@@ -109,6 +137,17 @@ python evaluate.py --config configs/resnet18.yaml --checkpoint checkpoints/resne
 python predict.py --image data/processed/images/28.png --checkpoint checkpoints/resnet18.pt
 ```
 
+U-Net and the full demo (type and place of the tumor for one image, picture saved to `results/demo/`):
+
+```
+python train_unet.py --config configs/unet.yaml
+python evaluate_unet.py --config configs/unet.yaml --checkpoint checkpoints/unet.pt
+python compare_gradcam_unet.py
+python demo.py --image data/processed/images/243.png
+```
+
+`train_unet.py --quick` only shows that training runs: after 2 epochs the U-Net does not find tumors yet.
+
 Useful options:
 
 - `train.py --quick`: 2 epochs on 320 images, to show that everything runs. Saved as `quick_<name>`.
@@ -118,18 +157,19 @@ Useful options:
 
 ### Trained checkpoints
 
-To run the evaluation, demo and Grad-CAM without training, download the three checkpoints (78 MB) from the
-[v1.0 release](https://github.com/yelaman1x9/brain-tumor-mri/releases/tag/v1.0) into `checkpoints/`:
+To run the evaluation, demo and Grad-CAM without training, download the four checkpoints (109 MB) from the
+[v2.0 release](https://github.com/yelaman1x9/brain-tumor-mri/releases/tag/v2.0) into `checkpoints/`:
 
 ```
-curl -L --create-dirs -o checkpoints/mlp.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v1.0/mlp.pt
-curl -L --create-dirs -o checkpoints/cnn.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v1.0/cnn.pt
-curl -L --create-dirs -o checkpoints/resnet18.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v1.0/resnet18.pt
+curl -L --create-dirs -o checkpoints/mlp.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v2.0/mlp.pt
+curl -L --create-dirs -o checkpoints/cnn.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v2.0/cnn.pt
+curl -L --create-dirs -o checkpoints/resnet18.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v2.0/resnet18.pt
+curl -L --create-dirs -o checkpoints/unet.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v2.0/unet.pt
 ```
 
 In Windows PowerShell 5.1 type `curl.exe` instead of `curl`.
 
-## Training setup
+## Training setup (classification)
 
 | | MLP | CNN | ResNet18 |
 |---|---|---|---|
@@ -142,17 +182,25 @@ Common: cross-entropy loss, batch size 32, up to 30 epochs, early stopping on va
 (patience 7), seed 42 with deterministic PyTorch operations. The CNN uses 224×224 so that small tumors
 stay visible and the comparison with ResNet18 is at equal resolution.
 
+## Training setup (U-Net)
+
+Input 1×256×256, output 1×256×256. Channels 32-64-128-256-512, skip connections, transposed convolutions.
+Loss: pixel-wise cross-entropy + (1 - Dice). Adam, learning rate 1e-3, batch size 16, up to 50 epochs, early stopping
+on validation Dice (patience 10), seed 42, the same augmentations as for classification.
+
 ## Files
 
 ```
 configs/                  all hyperparameters (YAML)
 scripts/                  data download, conversion, split, shape check
 src/dataset.py            preprocessing, augmentations, DataLoader
-src/models.py             the three models with tensor shapes in comments
+src/models.py             the classifiers and the U-Net with tensor shapes in comments
 src/train_utils.py        seed, epoch loop, checkpoints
 src/metrics.py            macro F1, accuracy, confusion matrix
+src/segmentation.py       U-Net dataset, loss, Dice and IoU
 src/plots.py              figures
-train.py, evaluate.py, predict.py, gradcam.py
+train.py, evaluate.py, predict.py, gradcam.py                      classification
+train_unet.py, evaluate_unet.py, compare_gradcam_unet.py, demo.py  segmentation, full demo
 splits.csv                fixed patient-level split
 results.ipynb             all results and figures in one notebook (reads results/, no training)
 results/gradcam/<model>/  slice, Grad-CAM heatmap and tumor mask side by side

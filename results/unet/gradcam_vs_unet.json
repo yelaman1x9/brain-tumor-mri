@@ -1,0 +1,10 @@
+{
+  "ResNet18 Grad-CAM": {
+    "hottest point inside the tumor": 0.12987012987012986,
+    "Dice (map > 0.5)": 0.10261996500234788
+  },
+  "U-Net": {
+    "hottest point inside the tumor": 0.8982683982683982,
+    "Dice (map > 0.5)": 0.751937916031194
+  }
+}
