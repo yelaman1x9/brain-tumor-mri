@@ -4,6 +4,8 @@ Course project (Deep Learning, PyTorch). The network looks at a T1-weighted cont
 **every pixel** whether it belongs to a tumor. The main model is a **U-Net written from scratch** and trained without pretrained weights.
 It is compared with two simple baselines: a brightness threshold and a fully connected network.
 
+**Research question:** how much do simple methods lose against a U-Net, and why?
+
 ![Demo: MRI slice, tumor probability, answer](results/demo/243.png)
 
 ## Results
@@ -22,6 +24,24 @@ Test set: 462 images of 34 patients that were not used for training or model sel
 - **U-Net**: convolutional network, sees a large part of the image. MLP and U-Net use the same data, loss and training settings.
 
 ![Three methods on the same test images](results/comparison.png)
+
+**Why do the simple methods lose?** The skull and normal tissue are bright too. Brightness alone (Otsu) or a 9×9 square (MLP) is
+not enough to tell them from a tumor.
+
+### Where does the U-Net fail?
+
+![Dice by tumor size and type](results/unet/test_by_size.png)
+
+The tumor type matters more than the size. Gliomas have the lowest Dice in every size group, and 20 of the 25 missed tumors are gliomas.
+
+### Comparison with a published result
+
+| Single network, all viewing directions | Dice |
+|---|---|
+| LinkNet, [Sobhaninia et al., 2018](https://arxiv.org/abs/1809.07786) | 0.73 |
+| U-Net, this project | 0.75 |
+
+Both use the same dataset, but different test images, so the comparison is only approximate.
 
 More pictures: `results/unet/test_examples.png` (outlines), `results/unet/progress.png` (how the prediction improves during training), `results/unet/test_worst.png`
 (failures).
@@ -102,6 +122,7 @@ python otsu.py
 python train.py --config configs/mlp.yaml
 python evaluate.py --config configs/mlp.yaml --checkpoint checkpoints/mlp.pt
 python compare.py
+python analyze_errors.py
 ```
 
 Useful options:
@@ -141,10 +162,11 @@ scripts/                data download, conversion, split, shape check, architect
 train.py, evaluate.py, predict.py
 otsu.py                 baseline without a neural network
 compare.py              table and picture with all three methods
+analyze_errors.py       U-Net results by tumor size and type
 splits.csv              fixed patient-level split
 results.ipynb           all results and figures in one notebook (reads results/, no training)
 results/<method>/       history, curves, test metrics, predictions, pictures
-docs/report.docx        written report with 10 references (also as report.pdf)
+docs/report.docx        written report with 12 references (also as report.pdf)
 docs/presentation.pptx  slides for the defense with speaker notes (also as presentation.pdf)
 ```
 
