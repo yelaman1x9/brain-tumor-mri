@@ -3,7 +3,7 @@ name: unet             # run name: results/<name>/, checkpoints/<name>.pt
 seed: 42
 
 data:
-  splits: splits.csv   # patient-level split, the same for all models
+  splits: splits.csv   # patient-level split
   image_dir: data/processed/images
   mask_dir: data/processed/masks
   image_size: 256      # must be divisible by 16: the encoder halves the size four times

@@ -149,27 +149,3 @@ def plot_prediction(image, probs, true, path) -> None:
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(path, dpi=140)
     plt.close(fig)
-
-
-def plot_comparison(images, masks, probs: dict, labels, path) -> None:
-    """The same images seen by several models, enlarged around the tumor. Top row: the whole slice."""
-    n = len(images)
-    fig, axes = plt.subplots(len(probs) + 1, n, figsize=(2.3 * n + 0.4, 2.3 * (len(probs) + 1) + 0.9), squeeze=False)
-    for k in range(n):
-        left, top, side = _zoom_box(masks[k] > 0.5)
-        _contours(axes[0, k], images[k], title=labels[k])
-        axes[0, k].add_patch(plt.Rectangle((left, top), side, side, fill=False, ec="white", lw=1))
-        for ax, p in zip(axes[1:, k], probs.values()):
-            _contours(ax, images[k], masks[k], p[k] > 0.5)
-            ax.set_xlim(left, left + side)
-            ax.set_ylim(top + side, top)
-            pred, true = p[k] > 0.5, masks[k] > 0.5
-            dice = 2 * (pred & true).sum() / (pred.sum() + true.sum())
-            ax.text(0.04, 0.05, f"Dice {dice:.2f}", transform=ax.transAxes, color="white", fontsize=13,
-                    bbox=dict(facecolor="black", alpha=0.7, lw=0, pad=3))
-    for ax, text in zip(axes[:, 0], ["MRI slice", *probs]):
-        ax.set_ylabel(text, fontsize=13, color=INK)
-    _contour_legend(fig)
-    fig.tight_layout(rect=(0, 0.045, 1, 1), w_pad=0.3, h_pad=0.4)
-    fig.savefig(path, dpi=140)
-    plt.close(fig)

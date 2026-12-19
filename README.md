@@ -12,20 +12,14 @@ Test set: 462 images of 34 patients that were not used for training or model sel
 
 | Model | Parameters | Val Dice | **Test Dice** | Median | IoU | Meningioma | Glioma | Pituitary | Missed (Dice < 0.1) |
 |---|---|---|---|---|---|---|---|---|---|
-| Without skip connections | 6,979,105 | 0.760 | **0.767** | 0.856 | 0.668 | 0.883 | 0.676 | 0.825 | 5.4% |
 | **U-Net** | 7,762,465 | 0.731 | **0.752** | 0.848 | 0.653 | 0.888 | 0.657 | 0.800 | 5.4% |
-
-The first row is a baseline: the same network, data, loss and training, only the skip connections are removed.
-We expected it to be worse, but **skip connections gave no clear gain on this dataset**: the difference in Dice (U-Net minus
-baseline) is -0.015, with a 95% interval from -0.038 to +0.006 when the test patients are resampled. The U-Net stays the
-main model because it was chosen before this experiment.
 
 ![Random test images](results/unet/test_examples.png)
 
 More pictures: `results/unet/progress.png` (how the prediction improves during training), `results/unet/test_worst.png`
-(failures), `results/skip_connections.png` (both networks on the same images).
+(failures).
 
-**Limitations.** One split and one seed, also for the comparison. 34 test patients are few, and slices of one patient are not
+**Limitations.** One split and one seed. 34 test patients are few, and slices of one patient are not
 independent. Every image in the dataset contains a tumor, so the network was never tested on healthy brains. All images come
 from two hospitals in China. This is a course project, not a medical tool.
 
@@ -35,7 +29,7 @@ from two hospitals in China. This is a course project, not a medical tool.
 
 - **Encoder**: two convolutions per level, then max pooling. The image gets smaller, the network learns *what* is there.
 - **Decoder**: transposed convolutions restore the size, the network decides *where* it is.
-- **Skip connections**: copy fine details from the encoder to the decoder. The idea is more precise borders; see the comparison above.
+- **Skip connections**: copy fine details from the encoder to the decoder. The idea is more precise borders.
 - **Loss**: pixel-wise cross-entropy + (1 − Dice).
 
 The code is in [src/models.py](src/models.py), with the tensor shape after every step.
@@ -53,7 +47,7 @@ by Jun Cheng et al.: 3064 slices from 233 patients.
 | **total** | **3064** | **233** | **2138 / 464 / 462** | **165 / 34 / 34** |
 
 - **Split by patient.** Slices of one patient look alike, so a random split of images would leak
-  information into the test set. [splits.csv](splits.csv) is fixed and shared by both models; the code
+  information into the test set. [splits.csv](splits.csv) is fixed; the code
   asserts that no patient is in two parts every time it loads the file.
 - **Preprocessing.** Each image is scaled to [0, 1] by its own minimum and 99.5th percentile, then resized
   to 256×256.
@@ -94,14 +88,6 @@ python evaluate.py --config configs/unet.yaml --checkpoint checkpoints/unet.pt
 python predict.py --image data/processed/images/243.png
 ```
 
-Baseline without skip connections, and the comparison:
-
-```
-python train.py --config configs/no_skip.yaml
-python evaluate.py --config configs/no_skip.yaml --checkpoint checkpoints/no_skip.pt
-python compare.py
-```
-
 Useful options:
 
 - `train.py --quick`: 2 epochs on 320 images, only to show that training runs. Saved as `quick_<name>`.
@@ -111,11 +97,10 @@ Useful options:
 
 ### Trained checkpoints
 
-To run the evaluation and the demo without training, download the checkpoints from the [v3.0 release](https://github.com/yelaman1x9/brain-tumor-mri/releases/tag/v3.0):
+To run the evaluation and the demo without training, download the checkpoint from the [v3.0 release](https://github.com/yelaman1x9/brain-tumor-mri/releases/tag/v3.0):
 
 ```
 curl -L --create-dirs -o checkpoints/unet.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v3.0/unet.pt
-curl -L --create-dirs -o checkpoints/no_skip.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v3.0/no_skip.pt
 ```
 
 In Windows PowerShell 5.1 type `curl.exe` instead of `curl`.
@@ -124,25 +109,25 @@ In Windows PowerShell 5.1 type `curl.exe` instead of `curl`.
 
 Input 1×256×256, output 1×256×256, channels 32-64-128-256-512. Adam, learning rate 1e-3, batch size 16, up to 50 epochs,
 early stopping on validation Dice (patience 10), seed 42 with deterministic PyTorch operations.
-Best epochs: U-Net 35 of 45, without skip connections 45 of 50.
+Best epoch: 35 of 45.
 
 ## Files
 
 ```
-configs/                unet.yaml and no_skip.yaml: all hyperparameters
+configs/                unet.yaml: all hyperparameters
 src/models.py           the U-Net with tensor shapes in comments
 src/segmentation.py     dataset with augmentation, loss, Dice and IoU
 src/dataset.py          image preprocessing, split loading
 src/train_utils.py      seed, configs, checkpoints
 src/plots.py            figures
 scripts/                data download, conversion, split, shape check, architecture figure
-train.py, evaluate.py, predict.py, compare.py
+train.py, evaluate.py, predict.py
 splits.csv              fixed patient-level split
 results.ipynb           all results and figures in one notebook (reads results/, no training)
-results/<model>/        history, curves, test metrics, predictions, pictures
+results/unet/           history, curves, test metrics, predictions, pictures
 docs/report.docx        written report with 9 references (also as report.pdf)
 docs/presentation.pptx  slides for the defense with speaker notes (also as presentation.pdf)
 ```
 
-`data/` and `checkpoints/` are not in the repository; the checkpoints are attached to the release.
+`data/` and `checkpoints/` are not in the repository; the checkpoint is attached to the release.
 An earlier version of the project, which also classified the tumor type, is kept as [v2.0](https://github.com/yelaman1x9/brain-tumor-mri/releases/tag/v2.0).

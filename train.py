@@ -1,4 +1,4 @@
-"""Train the U-Net to find the tumor pixel by pixel (or the baseline: configs/no_skip.yaml).
+"""Train the U-Net to find the tumor pixel by pixel.
 
 python train.py --config configs/unet.yaml           full training
 python train.py --config configs/unet.yaml --quick   short demo run on a part of the data

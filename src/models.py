@@ -27,28 +27,21 @@ class UNet(nn.Module):
     Encoder (down): the image gets smaller, the network understands WHAT is there.
     Decoder (up): the size is restored, the network decides WHERE it is.
     Skip connections: fine details of the encoder are handed over to the decoder.
-    skip=False removes them: the baseline that shows what they are good for.
     """
 
-    def __init__(self, channels: list[int], skip: bool = True):
+    def __init__(self, channels: list[int]):
         super().__init__()
-        self.skip = skip
-        k = 2 if skip else 1  # a skip connection doubles the number of channels
         c1, c2, c3, c4, c5 = channels
         self.pool = nn.MaxPool2d(kernel_size=2)  # halves H and W
         self.down1, self.down2 = DoubleConv(1, c1), DoubleConv(c1, c2)
         self.down3, self.down4 = DoubleConv(c2, c3), DoubleConv(c3, c4)
         self.bottom = DoubleConv(c4, c5)
-        # ConvTranspose2d doubles H and W
-        self.up4, self.dec4 = nn.ConvTranspose2d(c5, c4, kernel_size=2, stride=2), DoubleConv(k * c4, c4)
-        self.up3, self.dec3 = nn.ConvTranspose2d(c4, c3, kernel_size=2, stride=2), DoubleConv(k * c3, c3)
-        self.up2, self.dec2 = nn.ConvTranspose2d(c3, c2, kernel_size=2, stride=2), DoubleConv(k * c2, c2)
-        self.up1, self.dec1 = nn.ConvTranspose2d(c2, c1, kernel_size=2, stride=2), DoubleConv(k * c1, c1)
+        # ConvTranspose2d doubles H and W; a skip connection doubles the number of channels, hence 2 *
+        self.up4, self.dec4 = nn.ConvTranspose2d(c5, c4, kernel_size=2, stride=2), DoubleConv(2 * c4, c4)
+        self.up3, self.dec3 = nn.ConvTranspose2d(c4, c3, kernel_size=2, stride=2), DoubleConv(2 * c3, c3)
+        self.up2, self.dec2 = nn.ConvTranspose2d(c3, c2, kernel_size=2, stride=2), DoubleConv(2 * c2, c2)
+        self.up1, self.dec1 = nn.ConvTranspose2d(c2, c1, kernel_size=2, stride=2), DoubleConv(2 * c1, c1)
         self.out = nn.Conv2d(c1, 1, kernel_size=1)
-
-    def join(self, saved: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
-        """Skip connection: put the saved encoder output next to x, along the channels."""
-        return torch.cat([saved, x], dim=1) if self.skip else x
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # x: (B, 1, 256, 256)
@@ -59,15 +52,15 @@ class UNet(nn.Module):
         s4 = self.down4(self.pool(s3))   # (B, 256, 32, 32)
         x = self.bottom(self.pool(s4))   # (B, 512, 16, 16)
         # decoder: up -> join with the skip connection along the channels -> two convolutions
-        x = self.dec4(self.join(s4, self.up4(x)))  # (B, 256 + 256, 32, 32)   -> (B, 256, 32, 32)
-        x = self.dec3(self.join(s3, self.up3(x)))  # (B, 128 + 128, 64, 64)   -> (B, 128, 64, 64)
-        x = self.dec2(self.join(s2, self.up2(x)))  # (B, 64 + 64, 128, 128)   -> (B, 64, 128, 128)
-        x = self.dec1(self.join(s1, self.up1(x)))  # (B, 32 + 32, 256, 256)   -> (B, 32, 256, 256)
+        x = self.dec4(torch.cat([s4, self.up4(x)], dim=1))  # (B, 256 + 256, 32, 32)   -> (B, 256, 32, 32)
+        x = self.dec3(torch.cat([s3, self.up3(x)], dim=1))  # (B, 128 + 128, 64, 64)   -> (B, 128, 64, 64)
+        x = self.dec2(torch.cat([s2, self.up2(x)], dim=1))  # (B, 64 + 64, 128, 128)   -> (B, 64, 128, 128)
+        x = self.dec1(torch.cat([s1, self.up1(x)], dim=1))  # (B, 32 + 32, 256, 256)   -> (B, 32, 256, 256)
         return self.out(x)               # (B, 1, 256, 256) logits, sigmoid gives the tumor probability
 
 
 def build_model(cfg: dict) -> UNet:
-    return UNet(cfg["model"]["channels"], cfg["model"].get("skip", True))
+    return UNet(cfg["model"]["channels"])
 
 
 def count_parameters(model: nn.Module) -> int:
