@@ -1,0 +1,21 @@
+# Baseline: a simple fully connected network that sees only a 9x9 square around each pixel
+name: mlp              # run name: results/<name>/, checkpoints/<name>.pt
+seed: 42
+
+data:
+  splits: splits.csv   # patient-level split
+  image_dir: data/processed/images
+  mask_dir: data/processed/masks
+  image_size: 256
+  channels: 1          # grayscale
+
+model:
+  type: mlp
+  patch: 9             # side of the square around the pixel, must be odd
+  hidden: [128, 64]    # neurons in the two hidden layers
+
+train:                 # the same settings as in unet.yaml
+  batch_size: 16
+  lr: 0.001
+  epochs: 50
+  patience: 10

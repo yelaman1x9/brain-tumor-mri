@@ -1,6 +1,7 @@
-"""U-Net in plain PyTorch, written from scratch. Shapes in comments: B = batch size, default config values."""
+"""U-Net and a simple MLP baseline in plain PyTorch, written from scratch. Shapes in comments: B = batch size, default config values."""
 import torch
 from torch import nn
+from torch.nn import functional as F
 
 
 class DoubleConv(nn.Module):
@@ -59,8 +60,35 @@ class UNet(nn.Module):
         return self.out(x)               # (B, 1, 256, 256) logits, sigmoid gives the tumor probability
 
 
-def build_model(cfg: dict) -> UNet:
-    return UNet(cfg["model"]["channels"])
+class PatchMLP(nn.Module):
+    """Baseline: fully connected layers look at a small square and decide about its central pixel.
+
+    The same small network is applied to the square around every pixel of the image.
+    It never sees anything outside the square.
+    """
+
+    def __init__(self, patch: int, hidden: list[int]):
+        super().__init__()
+        self.patch = patch
+        h1, h2 = hidden
+        self.layers = nn.Sequential(
+            nn.Linear(patch * patch, h1), nn.ReLU(),
+            nn.Linear(h1, h2), nn.ReLU(),
+            nn.Linear(h2, 1),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        b, _, h, w = x.shape                                            # (B, 1, 256, 256)
+        x = F.pad(x, [self.patch // 2] * 4, mode="replicate")           # so that border pixels have a square too
+        squares = F.unfold(x, kernel_size=self.patch).transpose(1, 2)   # (B, 65536, 81): a row of 81 numbers per pixel
+        return self.layers(squares).transpose(1, 2).reshape(b, 1, h, w)  # (B, 1, 256, 256) logits
+
+
+def build_model(cfg: dict) -> nn.Module:
+    model = cfg["model"]
+    if model["type"] == "mlp":
+        return PatchMLP(model["patch"], model["hidden"])
+    return UNet(model["channels"])
 
 
 def count_parameters(model: nn.Module) -> int:

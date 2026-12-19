@@ -1,4 +1,4 @@
-"""Train the U-Net to find the tumor pixel by pixel.
+"""Train the U-Net (or the MLP baseline: configs/mlp.yaml) to find the tumor pixel by pixel.
 
 python train.py --config configs/unet.yaml           full training
 python train.py --config configs/unet.yaml --quick   short demo run on a part of the data

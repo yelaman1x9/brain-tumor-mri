@@ -1,0 +1,17 @@
+{
+  "model": "otsu",
+  "parameters": 0,
+  "best_epoch": null,
+  "val_dice": 0.06922438870923074,
+  "images": 462,
+  "patients": 34,
+  "dice": 0.07023242328526094,
+  "dice_median": 0.05452377143858936,
+  "iou": 0.037255479537152615,
+  "dice_mean_over_patients": 0.060549826100485614,
+  "share_dice_above_0.7": 0.0,
+  "share_missed_dice_below_0.1": 0.7575757575757576,
+  "dice_glioma": 0.09590092161201609,
+  "dice_meningioma": 0.06684035995837054,
+  "dice_pituitary": 0.030607144522308588
+}

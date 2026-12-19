@@ -1,0 +1,17 @@
+{
+  "model": "mlp",
+  "parameters": 18817,
+  "best_epoch": 36,
+  "val_dice": 0.18190882167303085,
+  "images": 462,
+  "patients": 34,
+  "dice": 0.2064801857732937,
+  "dice_median": 0.10991199122305152,
+  "iou": 0.1387117178894997,
+  "dice_mean_over_patients": 0.2283296414902368,
+  "share_dice_above_0.7": 0.045454545454545456,
+  "share_missed_dice_below_0.1": 0.4805194805194805,
+  "dice_glioma": 0.07776032891346507,
+  "dice_meningioma": 0.49751722508215246,
+  "dice_pituitary": 0.18637664219101185
+}

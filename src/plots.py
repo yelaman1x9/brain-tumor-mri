@@ -10,6 +10,7 @@ from src.dataset import CLASS_NAMES  # noqa: E402
 
 TRAIN_COLOR, VAL_COLOR = "#257de0", "#f47230"
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
+plt.rcParams["font.family"] = ["Times New Roman", "DejaVu Serif"]  # the second one is used if the first is missing
 
 
 TRUE_COLOR, PRED_COLOR = "#00e0b0", "#ff7a2f"  # bright on a gray image; the predicted line is also dashed
@@ -42,7 +43,7 @@ def _contour_legend(fig, pred=True):
 
     lines = [Line2D([], [], color=TRUE_COLOR, lw=2.5, label="tumor drawn by doctors (dataset mask)")]
     if pred:
-        lines.append(Line2D([], [], color=PRED_COLOR, lw=2.5, ls="--", label="tumor found by the U-Net"))
+        lines.append(Line2D([], [], color=PRED_COLOR, lw=2.5, ls="--", label="tumor found by the method"))
     fig.legend(handles=lines, loc="lower center", ncols=2, frameon=False, fontsize=11)
 
 
@@ -147,5 +148,27 @@ def plot_prediction(image, probs, true, path) -> None:
     if true is not None:
         _contour_legend(fig)
     fig.tight_layout(rect=(0, 0.07, 1, 1))
+    fig.savefig(path, dpi=140)
+    plt.close(fig)
+
+
+def plot_comparison(images, masks, probs: dict, labels, path) -> None:
+    """The same images seen by several methods. Top row: the slice with the true tumor."""
+    n = len(images)
+    fig, axes = plt.subplots(len(probs) + 1, n, figsize=(2.3 * n + 0.4, 2.3 * (len(probs) + 1) + 0.9), squeeze=False)
+    for k in range(n):
+        _contours(axes[0, k], images[k], masks[k], title=labels[k])
+        for ax, p in zip(axes[1:, k], probs.values()):
+            pred, true = p[k] > 0.5, masks[k] > 0.5
+            _show(ax, images[k])
+            ax.imshow(np.where(pred, 1.0, np.nan), cmap="autumn", vmin=0, vmax=2, alpha=0.75)  # orange = marked as tumor
+            ax.contour(true, levels=[0.5], colors=TRUE_COLOR, linewidths=1.5)
+            dice = 2 * (pred & true).sum() / (pred.sum() + true.sum())
+            ax.text(0.04, 0.05, f"Dice {dice:.2f}", transform=ax.transAxes, color="white", fontsize=17,
+                    bbox=dict(facecolor="black", alpha=0.7, lw=0, pad=3))
+    for ax, text in zip(axes[:, 0], ["True tumor", *probs]):
+        ax.set_ylabel(text, fontsize=18, color=INK)
+    fig.text(0.5, 0.012, "Green line: tumor drawn by doctors. Orange: pixels that the method marks as tumor.", ha="center", fontsize=11)
+    fig.tight_layout(rect=(0, 0.035, 1, 1), w_pad=0.3, h_pad=0.4)
     fig.savefig(path, dpi=140)
     plt.close(fig)

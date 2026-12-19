@@ -1,7 +1,8 @@
 # Brain tumor segmentation from MRI
 
 Course project (Deep Learning, PyTorch). The network looks at a T1-weighted contrast-enhanced MRI slice and decides for
-**every pixel** whether it belongs to a tumor. The model is a **U-Net written from scratch** and trained without pretrained weights.
+**every pixel** whether it belongs to a tumor. The main model is a **U-Net written from scratch** and trained without pretrained weights.
+It is compared with two simple baselines: a brightness threshold and a fully connected network.
 
 ![Demo: MRI slice, tumor probability, answer](results/demo/243.png)
 
@@ -12,11 +13,17 @@ Test set: 462 images of 34 patients that were not used for training or model sel
 
 | Model | Parameters | Val Dice | **Test Dice** | Median | IoU | Meningioma | Glioma | Pituitary | Missed (Dice < 0.1) |
 |---|---|---|---|---|---|---|---|---|---|
+| Otsu threshold | 0 | 0.069 | **0.070** | 0.055 | 0.037 | 0.067 | 0.096 | 0.031 | 75.8% |
+| MLP, 9×9 square | 18,817 | 0.182 | **0.206** | 0.110 | 0.139 | 0.498 | 0.078 | 0.186 | 48.1% |
 | **U-Net** | 7,762,465 | 0.731 | **0.752** | 0.848 | 0.653 | 0.888 | 0.657 | 0.800 | 5.4% |
 
-![Random test images](results/unet/test_examples.png)
+- **Otsu threshold**: classical baseline without a neural network. Every pixel brighter than an automatic threshold is marked.
+- **MLP**: simple neural baseline. Fully connected layers look at the 9×9 square around a pixel and decide about its center.
+- **U-Net**: convolutional network, sees a large part of the image. MLP and U-Net use the same data, loss and training settings.
 
-More pictures: `results/unet/progress.png` (how the prediction improves during training), `results/unet/test_worst.png`
+![Three methods on the same test images](results/comparison.png)
+
+More pictures: `results/unet/test_examples.png` (outlines), `results/unet/progress.png` (how the prediction improves during training), `results/unet/test_worst.png`
 (failures).
 
 **Limitations.** One split and one seed. 34 test patients are few, and slices of one patient are not
@@ -88,6 +95,15 @@ python evaluate.py --config configs/unet.yaml --checkpoint checkpoints/unet.pt
 python predict.py --image data/processed/images/243.png
 ```
 
+Baselines and the comparison of all three methods:
+
+```
+python otsu.py
+python train.py --config configs/mlp.yaml
+python evaluate.py --config configs/mlp.yaml --checkpoint checkpoints/mlp.pt
+python compare.py
+```
+
 Useful options:
 
 - `train.py --quick`: 2 epochs on 320 images, only to show that training runs. Saved as `quick_<name>`.
@@ -97,10 +113,11 @@ Useful options:
 
 ### Trained checkpoints
 
-To run the evaluation and the demo without training, download the checkpoint from the [v3.0 release](https://github.com/yelaman1x9/brain-tumor-mri/releases/tag/v3.0):
+To run the evaluation and the demo without training, download the checkpoints from the [v3.1 release](https://github.com/yelaman1x9/brain-tumor-mri/releases/tag/v3.1):
 
 ```
-curl -L --create-dirs -o checkpoints/unet.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v3.0/unet.pt
+curl -L --create-dirs -o checkpoints/unet.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v3.1/unet.pt
+curl -L --create-dirs -o checkpoints/mlp.pt https://github.com/yelaman1x9/brain-tumor-mri/releases/download/v3.1/mlp.pt
 ```
 
 In Windows PowerShell 5.1 type `curl.exe` instead of `curl`.
@@ -109,25 +126,27 @@ In Windows PowerShell 5.1 type `curl.exe` instead of `curl`.
 
 Input 1×256×256, output 1×256×256, channels 32-64-128-256-512. Adam, learning rate 1e-3, batch size 16, up to 50 epochs,
 early stopping on validation Dice (patience 10), seed 42 with deterministic PyTorch operations.
-Best epoch: 35 of 45.
+Best epochs: U-Net 35 of 45, MLP 36 of 46. The MLP uses the same settings.
 
 ## Files
 
 ```
-configs/                unet.yaml: all hyperparameters
-src/models.py           the U-Net with tensor shapes in comments
+configs/                unet.yaml and mlp.yaml: all hyperparameters
+src/models.py           the U-Net and the MLP with tensor shapes in comments
 src/segmentation.py     dataset with augmentation, loss, Dice and IoU
 src/dataset.py          image preprocessing, split loading
 src/train_utils.py      seed, configs, checkpoints
 src/plots.py            figures
 scripts/                data download, conversion, split, shape check, architecture figure
 train.py, evaluate.py, predict.py
+otsu.py                 baseline without a neural network
+compare.py              table and picture with all three methods
 splits.csv              fixed patient-level split
 results.ipynb           all results and figures in one notebook (reads results/, no training)
-results/unet/           history, curves, test metrics, predictions, pictures
-docs/report.docx        written report with 9 references (also as report.pdf)
+results/<method>/       history, curves, test metrics, predictions, pictures
+docs/report.docx        written report with 10 references (also as report.pdf)
 docs/presentation.pptx  slides for the defense with speaker notes (also as presentation.pdf)
 ```
 
-`data/` and `checkpoints/` are not in the repository; the checkpoint is attached to the release.
+`data/` and `checkpoints/` are not in the repository; the checkpoints are attached to the release.
 An earlier version of the project, which also classified the tumor type, is kept as [v2.0](https://github.com/yelaman1x9/brain-tumor-mri/releases/tag/v2.0).
