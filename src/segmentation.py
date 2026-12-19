@@ -33,7 +33,7 @@ class SegmentationDataset(Dataset):
             masks = list(pool.map(lambda n: read_mask(Path(mask_dir) / n, image_size), self.df.file))
         self.images = torch.from_numpy(np.stack(images)).unsqueeze(1)  # (N, 1, H, W)
         self.masks = torch.from_numpy(np.stack(masks)).unsqueeze(1)    # (N, 1, H, W)
-        # the same augmentations as for classification
+        # training images change a little every time, so the network cannot simply remember them
         self.augment = v2.Compose([
             v2.RandomHorizontalFlip(p=0.5),
             v2.RandomRotation(degrees=10, interpolation=v2.InterpolationMode.BILINEAR),
