@@ -34,14 +34,18 @@ not enough to tell them from a tumor.
 
 The tumor type matters more than the size. Gliomas have the lowest Dice in every size group, and 20 of the 25 missed tumors are gliomas.
 
-### Comparison with a published result
+### Comparison with published results
 
-| Single network, all viewing directions | Dice |
-|---|---|
-| LinkNet, [Sobhaninia et al., 2018](https://arxiv.org/abs/1809.07786) | 0.73 |
-| U-Net, this project | 0.75 |
+Test Dice of single encoder-decoder networks on the same dataset:
 
-Both use the same dataset, but different test images, so the comparison is only approximate.
+| Network | All | Meningioma | Glioma | Pituitary |
+|---|---|---|---|---|
+| LinkNet, [Sobhaninia et al., 2018](https://arxiv.org/abs/1809.07786) | 0.73 | | | |
+| QuickTumorNet, [Maas et al., 2020](https://arxiv.org/abs/2012.12410) | 0.74 | 0.86 | 0.64 | 0.83 |
+| U-Net, this project | 0.75 | 0.89 | 0.66 | 0.80 |
+
+The test images are different and QuickTumorNet also predicts the tumor type, so the comparison is only approximate.
+Later work reports [0.77 to 0.80](https://arxiv.org/abs/2002.01975), but with a random split of images, not patients.
 
 More pictures: `results/unet/test_examples.png` (outlines), `results/unet/progress.png` (how the prediction improves during training), `results/unet/test_worst.png`
 (failures).
@@ -115,6 +119,12 @@ python evaluate.py --config configs/unet.yaml --checkpoint checkpoints/unet.pt
 python predict.py --image data/processed/images/243.png
 ```
 
+**Live demo** in the browser, with all three methods side by side (needs the data and both checkpoints):
+
+```
+python demo.py
+```
+
 Baselines and the comparison of all three methods:
 
 ```
@@ -160,13 +170,14 @@ src/train_utils.py      seed, configs, checkpoints
 src/plots.py            figures
 scripts/                data download, conversion, split, shape check, architecture figure
 train.py, evaluate.py, predict.py
+demo.py, demo.html      live demo in the browser
 otsu.py                 baseline without a neural network
 compare.py              table and picture with all three methods
 analyze_errors.py       U-Net results by tumor size and type
 splits.csv              fixed patient-level split
 results.ipynb           all results and figures in one notebook (reads results/, no training)
 results/<method>/       history, curves, test metrics, predictions, pictures
-docs/report.docx        written report with 12 references (also as report.pdf)
+docs/report.docx        written report with 16 references (also as report.pdf)
 docs/presentation.pptx  slides for the defense with speaker notes (also as presentation.pdf)
 ```
 

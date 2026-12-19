@@ -1,0 +1,119 @@
+"""Live demo in the browser: one MRI slice, three methods side by side.
+
+python demo.py            then open http://127.0.0.1:8000 (opens by itself), stop with Ctrl+C
+
+The images come from the test set, so the networks never saw these patients during training.
+"""
+import argparse
+import base64
+import json
+import webbrowser
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import cv2
+import numpy as np
+import torch
+
+from otsu import otsu_mask
+from src.dataset import load_split, read_image
+from src.models import build_model
+from src.segmentation import dice_iou, read_mask
+from src.train_utils import get_device, load_checkpoint
+
+IMAGES, MASKS = Path("data/processed/images"), Path("data/processed/masks")
+SIZE, SHOWN = 256, 512                           # network input size, size on the screen
+GREEN, ORANGE = (176, 224, 0), (47, 122, 255)    # OpenCV colors are BGR
+
+
+def load_network(path: str, device) -> torch.nn.Module:
+    checkpoint = load_checkpoint(path, device)
+    model = build_model(checkpoint["config"]).to(device).eval()
+    model.load_state_dict(checkpoint["model"])
+    return model
+
+
+@torch.no_grad()
+def predict(model, image: np.ndarray, device) -> np.ndarray:
+    x = (torch.from_numpy(image)[None, None] - 0.5) / 0.5      # (1, 1, 256, 256), values -1..1
+    return model(x.to(device)).sigmoid()[0, 0].cpu().numpy()   # (256, 256), probability of every pixel
+
+
+def draw(image: np.ndarray, marked: np.ndarray | None = None, true: np.ndarray | None = None) -> str:
+    """Gray slice + orange pixels marked by the method + green line around the true tumor, as a PNG for the page."""
+    big = cv2.resize(image, (SHOWN, SHOWN), interpolation=cv2.INTER_CUBIC).clip(0, 1) * 255
+    picture = cv2.cvtColor(big.astype(np.uint8), cv2.COLOR_GRAY2BGR)
+
+    def enlarge(mask):
+        return cv2.resize(mask.astype(np.uint8), (SHOWN, SHOWN), interpolation=cv2.INTER_NEAREST)
+
+    if marked is not None:
+        area = enlarge(marked) > 0
+        picture[area] = (0.4 * picture[area] + 0.6 * np.array(ORANGE)).astype(np.uint8)
+    if true is not None:
+        lines, _ = cv2.findContours(enlarge(true), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        cv2.drawContours(picture, lines, -1, GREEN, 2)
+    return "data:image/png;base64," + base64.b64encode(cv2.imencode(".png", picture)[1]).decode()
+
+
+def answer(row, networks: dict, device, threshold: float, show_true: bool) -> dict:
+    """Run the three methods on one image and return pictures and scores."""
+    image, true = read_image(IMAGES / row.file, SIZE), read_mask(MASKS / row.file, SIZE)
+    marked = {"Otsu": otsu_mask(image) > 0.5}
+    marked |= {name: predict(model, image, device) > threshold for name, model in networks.items()}
+    line = true if show_true else None
+    panels = [{"name": "MRI slice", "picture": draw(image, true=line), "dice": None}]
+    panels += [{"name": name, "picture": draw(image, m, line), "dice": round(dice_iou(m, true)[0], 2)} for name, m in marked.items()]
+    return {"file": row.file, "type": row.class_name, "panels": panels}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    args = parser.parse_args()
+    device = get_device()
+    networks = {"MLP": load_network("checkpoints/mlp.pt", device), "U-Net": load_network("checkpoints/unet.pt", device)}
+    test = load_split("splits.csv", "test")
+    page = Path("demo.html").read_bytes()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            url = urlparse(self.path)
+            if url.path == "/":
+                return self.reply(page, "text/html; charset=utf-8")
+            if url.path == "/list":
+                data = [{"file": r.file, "type": r.class_name} for r in test.itertuples()]
+                return self.reply(json.dumps(data).encode(), "application/json")
+            if url.path == "/predict":
+                q = {k: v[0] for k, v in parse_qs(url.query).items()}
+                rows = test[test.file == q.get("file")]
+                if len(rows):
+                    data = answer(rows.iloc[0], networks, device, float(q.get("threshold", 0.5)), q.get("true", "1") == "1")
+                    return self.reply(json.dumps(data).encode(), "application/json")
+            self.send_error(404)
+
+        def reply(self, body: bytes, kind: str):
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    server = HTTPServer(("127.0.0.1", args.port), Handler)  # only this computer can open the page
+    address = f"http://127.0.0.1:{args.port}"
+    print(f"Demo: {address}   (Ctrl+C to stop)")
+    if not args.no_browser:
+        webbrowser.open(address)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("Stopped")
+
+
+if __name__ == "__main__":
+    main()
