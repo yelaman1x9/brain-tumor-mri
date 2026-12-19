@@ -45,7 +45,6 @@ Test Dice of single encoder-decoder networks on the same dataset:
 | U-Net, this project | 0.75 | 0.89 | 0.66 | 0.80 |
 
 The test images are different and QuickTumorNet also predicts the tumor type, so the comparison is only approximate.
-Later work reports [0.77 to 0.80](https://arxiv.org/abs/2002.01975), but with a random split of images, not patients.
 
 More pictures: `results/unet/test_examples.png` (outlines), `results/unet/progress.png` (how the prediction improves during training), `results/unet/test_worst.png`
 (failures).
@@ -177,7 +176,7 @@ analyze_errors.py       U-Net results by tumor size and type
 splits.csv              fixed patient-level split
 results.ipynb           all results and figures in one notebook (reads results/, no training)
 results/<method>/       history, curves, test metrics, predictions, pictures
-docs/report.docx        written report with 16 references (also as report.pdf)
+docs/report.docx        written report with 15 references (also as report.pdf)
 docs/presentation.pptx  slides for the defense with speaker notes (also as presentation.pdf)
 ```
 
