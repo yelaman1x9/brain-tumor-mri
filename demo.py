@@ -3,6 +3,7 @@
 python demo.py            then open http://127.0.0.1:8000 (opens by itself), stop with Ctrl+C
 
 The images come from the test set, so the networks never saw these patients during training.
+The button "Your image" opens any other picture. It stays in memory and is not saved.
 """
 import argparse
 import base64
@@ -17,13 +18,14 @@ import cv2
 import numpy as np
 import torch
 
-from src.dataset import CLASS_NAMES, load_split, read_image
+from src.dataset import CLASS_NAMES, load_split, prepare_image, read_image
 from src.models import build_model
 from src.segmentation import dice_iou, read_mask
 from src.train_utils import get_device, load_checkpoint
 
 IMAGES, MASKS = Path("data/processed/images"), Path("data/processed/masks")
 SIZE, SHOWN = 256, 512                           # network input size, size on the screen
+MAX_UPLOAD = 30 * 1024 * 1024                    # bytes
 GREEN, ORANGE = (176, 224, 0), (47, 122, 255)    # OpenCV colors are BGR
 
 
@@ -40,6 +42,18 @@ def predict(model, image: np.ndarray, device) -> tuple:
     logits, type_logits = model(x.to(device))                  # (1, 1, 256, 256) and (1, 3)
     types = type_logits.softmax(dim=1)[0].tolist()
     return logits.sigmoid()[0, 0].cpu().numpy(), types         # probability of every pixel, probability of every type
+
+
+def open_upload(data: bytes) -> np.ndarray:
+    """Decode a picture sent by the page. Black borders make it square, so that the head is not stretched."""
+    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_UNCHANGED) if data else None
+    if image is None:
+        raise ValueError("Cannot read this file. Please choose a PNG or JPG picture.")
+    h, w = image.shape[:2]
+    side = max(h, w)
+    top, left = (side - h) // 2, (side - w) // 2
+    image = cv2.copyMakeBorder(image, top, side - h - top, left, side - w - left, cv2.BORDER_CONSTANT, value=0)
+    return prepare_image(image, SIZE)
 
 
 def draw(image: np.ndarray, marked: np.ndarray | None = None, true: np.ndarray | None = None) -> str:
@@ -59,16 +73,18 @@ def draw(image: np.ndarray, marked: np.ndarray | None = None, true: np.ndarray |
     return "data:image/png;base64," + base64.b64encode(cv2.imencode(".png", picture)[1]).decode()
 
 
-def answer(row, probs: dict, threshold: float, show_true: bool) -> dict:
-    """Pictures and scores for one image. A pixel is tumor if its probability is above the threshold."""
-    image, true = read_image(IMAGES / row.file, SIZE), read_mask(MASKS / row.file, SIZE)
+def answer(image: np.ndarray, true: np.ndarray | None, probs: dict, threshold: float, show_true: bool) -> list[dict]:
+    """Pictures and scores for one image. A pixel is tumor if its probability is above the threshold.
+
+    true is the mask drawn by doctors. An uploaded picture has no such mask, so it gets no Dice.
+    """
     line = true if show_true else None
     panels = [{"name": "MRI slice", "picture": draw(image, true=line), "dice": None, "types": None}]
     for name, (p, types) in probs.items():
         marked = p > threshold
-        panels.append({"name": name, "picture": draw(image, marked, line), "dice": round(dice_iou(marked, true)[0], 2),
+        panels.append({"name": name, "picture": draw(image, marked, line), "dice": None if true is None else round(dice_iou(marked, true)[0], 2),
                        "types": [{"name": n, "p": v} for n, v in zip(CLASS_NAMES, types)]})
-    return {"file": row.file, "type": row.class_name, "panels": panels}
+    return panels
 
 
 def main() -> None:
@@ -86,7 +102,21 @@ def main() -> None:
         image = read_image(IMAGES / file, SIZE)
         return {name: predict(model, image, device) for name, model in networks.items()}
 
+    upload = {}  # the last uploaded picture and the answers of the networks
+
     class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            size = int(self.headers.get("Content-Length", 0))
+            if self.path != "/upload" or size > MAX_UPLOAD:
+                self.close_connection = True
+                return self.send_error(413 if self.path == "/upload" else 404)
+            try:
+                image = open_upload(self.rfile.read(size))
+            except (ValueError, cv2.error):
+                return self.send_error(400)
+            upload.update(image=image, probs={name: predict(model, image, device) for name, model in networks.items()})
+            self.reply(b"{}", "application/json")
+
         def do_GET(self):
             url = urlparse(self.path)
             if url.path == "/":
@@ -96,10 +126,15 @@ def main() -> None:
                 return self.reply(json.dumps(data).encode(), "application/json")
             if url.path == "/predict":
                 q = {k: v[0] for k, v in parse_qs(url.query).items()}
-                rows = test[test.file == q.get("file")]
-                if len(rows):
-                    data = answer(rows.iloc[0], probabilities(q["file"]), float(q.get("threshold", 0.5)), q.get("true", "1") == "1")
-                    return self.reply(json.dumps(data).encode(), "application/json")
+                threshold, show_true = float(q.get("threshold", 0.5)), q.get("true", "1") == "1"
+                file = q.get("file")
+                panels = None
+                if file in set(test.file):
+                    panels = answer(read_image(IMAGES / file, SIZE), read_mask(MASKS / file, SIZE), probabilities(file), threshold, show_true)
+                elif "upload" in q and upload:
+                    panels = answer(upload["image"], None, upload["probs"], threshold, False)
+                if panels:
+                    return self.reply(json.dumps({"panels": panels}).encode(), "application/json")
             self.send_error(404)
 
         def reply(self, body: bytes, kind: str):

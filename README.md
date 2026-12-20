@@ -136,7 +136,8 @@ python evaluate.py --config configs/unet.yaml --checkpoint checkpoints/unet.pt
 python predict.py --image data/processed/images/243.png
 ```
 
-**Live demo** in the browser, with both networks side by side (needs the data and both checkpoints):
+**Live demo** in the browser, with both networks side by side (needs the data and both checkpoints).
+The button "Your image" opens your own PNG or JPG picture:
 
 ```
 python demo.py

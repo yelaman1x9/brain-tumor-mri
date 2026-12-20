@@ -27,6 +27,7 @@
   <button id="prev">Previous</button>
   <button id="next">Next</button>
   <button id="random">Random image</button>
+  <button id="open">Your image…</button><input type="file" id="file" accept="image/*" hidden>
   <label><input type="checkbox" id="true" checked> show the true tumor</label>
   <label>Tumor if probability is above <input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.5"> <span id="value">0.50</span></label>
 </div>
@@ -38,11 +39,13 @@ Both also name the tumor type; the slider does not change it.</p>
 <script>
 const $ = id => document.getElementById(id);
 let all = [], list = [], index = 0, busy = false, again = false;
+let own = null;  // name of the uploaded picture, null = test images
 
 function typeText(types, truth) {
   if (!types) return "";
   const best = types.reduce((a, b) => b.p > a.p ? b : a), right = best.name === truth;
-  return `<div class="types"><b class="${right ? "green" : "orange"}">Type: ${best.name} (${right ? "correct" : "wrong"})</b><br>` +
+  const mark = truth ? ` (${right ? "correct" : "wrong"})` : "", color = !truth ? "" : right ? "green" : "orange";
+  return `<div class="types"><b class="${color}">Type: ${best.name}${mark}</b><br>` +
     types.map(t => `${t.name} ${(100 * t.p).toFixed(0)}%`).join(", ") + "</div>";
 }
 
@@ -50,20 +53,33 @@ async function show() {
   $("value").textContent = (+$("threshold").value).toFixed(2);
   if (busy) { again = true; return; }  // one request at a time, then the newest state
   busy = true;
-  const url = `/predict?file=${list[index].file}&threshold=${$("threshold").value}&true=${$("true").checked ? 1 : 0}`;
+  const row = own === null ? list[index] : null, name = own;
+  const url = `/predict?${row ? "file=" + row.file : "upload=1"}&threshold=${$("threshold").value}&true=${$("true").checked ? 1 : 0}`;
   try {
     const data = await (await fetch(url)).json();
     $("panels").innerHTML = data.panels.map(p =>
-      `<div><h2>${p.name}</h2><img src="${p.picture}" alt="${p.name}"><div class="dice">${p.dice === null ? "" : "Dice " + p.dice.toFixed(2)}</div>${typeText(p.types, data.type)}</div>`).join("");
-    $("info").textContent = `Test image ${data.file}, true type: ${data.type} (${list.findIndex(r => r.file === data.file) + 1} of ${list.length})`;
+      `<div><h2>${p.name}</h2><img src="${p.picture}" alt="${p.name}"><div class="dice">${p.dice === null ? "" : "Dice " + p.dice.toFixed(2)}</div>${typeText(p.types, row && row.type)}</div>`).join("");
+    $("true").disabled = !row;
+    $("info").textContent = row ? `Test image ${row.file}, true type: ${row.type} (${list.indexOf(row) + 1} of ${list.length})`
+      : `Your image: ${name}. The true tumor is not known, so there is no Dice. The networks learned only on MRI slices with a tumor (T1 with contrast) ` +
+        "and always name one of three types, also for a healthy brain or another picture. Not a medical tool.";
   } finally {
     busy = false;
     if (again) { again = false; show(); }
   }
 }
-function move(step) { index = (index + step + list.length) % list.length; show(); }
-function random() { index = Math.floor(Math.random() * list.length); show(); }
+function move(step) { own = null; index = (index + step + list.length) % list.length; show(); }
+function random() { own = null; index = Math.floor(Math.random() * list.length); show(); }
 
+async function upload(file) {
+  if (!file) return;
+  const response = await fetch("/upload", {method: "POST", body: file});
+  if (response.ok) { own = file.name; show(); }
+  else alert("Cannot open this file. Please choose a PNG or JPG picture up to 30 MB.");
+}
+
+$("open").onclick = () => $("file").click();
+$("file").onchange = () => { upload($("file").files[0]); $("file").value = ""; };
 $("prev").onclick = () => move(-1);
 $("next").onclick = () => move(1);
 $("random").onclick = random;

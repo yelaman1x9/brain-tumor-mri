@@ -16,18 +16,23 @@ def assert_no_patient_overlap(df: pd.DataFrame) -> None:
 
 
 def read_image(path, image_size: int) -> np.ndarray:
-    """Read one image, scale its intensities to [0, 1] and resize it.
+    """Read one image file, see prepare_image."""
+    # np.fromfile + imdecode also works for paths with non-ASCII characters on Windows
+    image = cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+    if image is None:
+        raise ValueError(f"Cannot read image: {path}")
+    return prepare_image(image, image_size)
+
+
+def prepare_image(image: np.ndarray, image_size: int) -> np.ndarray:
+    """Scale the intensities of an image to [0, 1] and resize it.
 
     MRI intensities have no fixed scale (the maximum varies from 238 to 12728),
     so every image is scaled by its own values. The upper bound is the 99.5th
     percentile instead of the maximum, so a few very bright pixels do not make
     the rest of the image dark.
     """
-    # np.fromfile + imdecode also works for paths with non-ASCII characters on Windows
-    image = cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_UNCHANGED)
-    if image is None:
-        raise ValueError(f"Cannot read image: {path}")
-    if image.ndim == 3:  # color PNG/JPG passed to predict.py
+    if image.ndim == 3:  # color PNG/JPG passed to predict.py or the demo
         image = cv2.cvtColor(image[..., :3], cv2.COLOR_BGR2GRAY)
     image = image.astype(np.float32)
     low, high = image.min(), np.percentile(image, 99.5)
