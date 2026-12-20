@@ -7,19 +7,17 @@ from torch.nn import functional as F
 class DoubleConv(nn.Module):
     """(Conv 3x3 -> BatchNorm -> ReLU) twice. Keeps height and width."""
 
-    def __init__(self, in_channels: int, out_channels: int):
+    def __init__(self, c_in: int, c_out: int):
         super().__init__()
         self.layers = nn.Sequential(
-            nn.Conv2d(in_channels, out_channels, kernel_size=3, padding=1, bias=False),
-            nn.BatchNorm2d(out_channels),
-            nn.ReLU(),
-            nn.Conv2d(out_channels, out_channels, kernel_size=3, padding=1, bias=False),
-            nn.BatchNorm2d(out_channels),
-            nn.ReLU(),
+            nn.Conv2d(c_in, c_out, 3, padding=1, bias=False),
+            nn.BatchNorm2d(c_out), nn.ReLU(),
+            nn.Conv2d(c_out, c_out, 3, padding=1, bias=False),
+            nn.BatchNorm2d(c_out), nn.ReLU(),
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.layers(x)  # (B, C_in, H, W) -> (B, C_out, H, W)
+        return self.layers(x)  # (B, c_in, H, W) -> (B, c_out, H, W)
 
 
 class UNet(nn.Module):
