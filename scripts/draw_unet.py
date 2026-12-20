@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from src.plots import GRID, INK, MUTED, plt  # noqa: E402
+from src.plots import INK, MUTED, plt  # noqa: E402
 from src.train_utils import load_config  # noqa: E402
 
 DOWN, UP, SKIP, BOTTOM, TYPE = "#257de0", "#f47230", "#00a383", "#0e3d7e", "#8e2f9e"
