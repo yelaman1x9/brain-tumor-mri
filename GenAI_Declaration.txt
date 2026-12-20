@@ -1,0 +1,11 @@
+Declaration of Generative AI Use
+
+Student: Yelaman Serikov
+Course: Deep Learning
+Project: Brain Tumor Segmentation and Classification
+
+
+Claude was used as a research assistant. I used it to:
+- find and get an overview of relevant papers, datasets and methods;
+- get short explanations of concepts and terms while reading the literature.
+
