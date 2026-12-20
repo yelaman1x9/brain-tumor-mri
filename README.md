@@ -2,9 +2,9 @@
 
 Course project (Deep Learning, PyTorch). The network looks at a T1-weighted contrast-enhanced MRI slice and decides for
 **every pixel** whether it belongs to a tumor. The main model is a **U-Net written from scratch** and trained without pretrained weights.
-It is compared with two simple baselines: a brightness threshold and a fully connected network.
+It is compared with a simple baseline: a fully connected network (MLP) that sees only a small square around each pixel.
 
-**Research question:** how much do simple methods lose against a U-Net, and why?
+**Research question:** how much does a simple fully connected network lose against a U-Net, and why?
 
 ![Demo: MRI slice, tumor probability, answer](results/demo/243.png)
 
@@ -15,24 +15,21 @@ Test set: 462 images of 34 patients that were not used for training or model sel
 
 | Model | Parameters | Val Dice | **Test Dice** | Median | IoU | Meningioma | Glioma | Pituitary | Missed (Dice < 0.1) |
 |---|---|---|---|---|---|---|---|---|---|
-| Otsu threshold | 0 | 0.069 | **0.070** | 0.055 | 0.037 | 0.067 | 0.096 | 0.031 | 75.8% |
 | MLP, 9×9 square | 18,817 | 0.182 | **0.206** | 0.110 | 0.139 | 0.498 | 0.078 | 0.186 | 48.1% |
 | **U-Net** | 7,762,465 | 0.731 | **0.752** | 0.848 | 0.653 | 0.888 | 0.657 | 0.800 | 5.4% |
 
-- **Otsu threshold**: classical baseline without a neural network. Every pixel brighter than an automatic threshold is marked.
 - **MLP**: simple neural baseline. Fully connected layers look at the 9×9 square around a pixel and decide about its center.
 - **U-Net**: convolutional network, sees a large part of the image. MLP and U-Net use the same data, loss and training settings.
 
-![Three methods on the same test images](results/comparison.png)
+![Both networks on the same test images](results/comparison.png)
 
-**Why do the simple methods lose?** The skull and normal tissue are bright too. Brightness alone (Otsu) or a 9×9 square (MLP) is
-not enough to tell them from a tumor.
+**Why does the MLP lose?** The skull and normal tissue are bright too. Through a 9×9 square they look similar to a tumor.
 
 ### Where does the U-Net fail?
 
-![Dice by tumor size and type](results/unet/test_by_size.png)
+Mostly on gliomas: 20 of the 25 missed tumors (of 462) are gliomas. Some of them have no clear bright border.
 
-The tumor type matters more than the size. Gliomas have the lowest Dice in every size group, and 20 of the 25 missed tumors are gliomas.
+![Worst results](results/unet/test_worst.png)
 
 ### Comparison with published results
 
@@ -118,20 +115,18 @@ python evaluate.py --config configs/unet.yaml --checkpoint checkpoints/unet.pt
 python predict.py --image data/processed/images/243.png
 ```
 
-**Live demo** in the browser, with all three methods side by side (needs the data and both checkpoints):
+**Live demo** in the browser, with both networks side by side (needs the data and both checkpoints):
 
 ```
 python demo.py
 ```
 
-Baselines and the comparison of all three methods:
+Baseline and the comparison of both networks:
 
 ```
-python otsu.py
 python train.py --config configs/mlp.yaml
 python evaluate.py --config configs/mlp.yaml --checkpoint checkpoints/mlp.pt
 python compare.py
-python analyze_errors.py
 ```
 
 Useful options:
@@ -170,13 +165,11 @@ src/plots.py            figures
 scripts/                data download, conversion, split, shape check, architecture figure
 train.py, evaluate.py, predict.py
 demo.py, demo.html      live demo in the browser
-otsu.py                 baseline without a neural network
-compare.py              table and picture with all three methods
-analyze_errors.py       U-Net results by tumor size and type
+compare.py              table and picture with both networks
 splits.csv              fixed patient-level split
 results.ipynb           all results and figures in one notebook (reads results/, no training)
 results/<method>/       history, curves, test metrics, predictions, pictures
-docs/report.docx        written report with 15 references (also as report.pdf)
+docs/report.docx        written report with 14 references (also as report.pdf)
 docs/presentation.pptx  slides for the defense with speaker notes (also as presentation.pdf)
 ```
 

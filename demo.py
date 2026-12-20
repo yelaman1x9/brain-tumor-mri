@@ -1,4 +1,4 @@
-"""Live demo in the browser: one MRI slice, three methods side by side.
+"""Live demo in the browser: one MRI slice, two networks side by side.
 
 python demo.py            then open http://127.0.0.1:8000 (opens by itself), stop with Ctrl+C
 
@@ -8,6 +8,7 @@ import argparse
 import base64
 import json
 import webbrowser
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -16,7 +17,6 @@ import cv2
 import numpy as np
 import torch
 
-from otsu import otsu_mask
 from src.dataset import load_split, read_image
 from src.models import build_model
 from src.segmentation import dice_iou, read_mask
@@ -57,14 +57,14 @@ def draw(image: np.ndarray, marked: np.ndarray | None = None, true: np.ndarray |
     return "data:image/png;base64," + base64.b64encode(cv2.imencode(".png", picture)[1]).decode()
 
 
-def answer(row, networks: dict, device, threshold: float, show_true: bool) -> dict:
-    """Run the three methods on one image and return pictures and scores."""
+def answer(row, probs: dict, threshold: float, show_true: bool) -> dict:
+    """Pictures and scores for one image. A pixel is tumor if its probability is above the threshold."""
     image, true = read_image(IMAGES / row.file, SIZE), read_mask(MASKS / row.file, SIZE)
-    marked = {"Otsu": otsu_mask(image) > 0.5}
-    marked |= {name: predict(model, image, device) > threshold for name, model in networks.items()}
     line = true if show_true else None
     panels = [{"name": "MRI slice", "picture": draw(image, true=line), "dice": None}]
-    panels += [{"name": name, "picture": draw(image, m, line), "dice": round(dice_iou(m, true)[0], 2)} for name, m in marked.items()]
+    for name, p in probs.items():
+        marked = p > threshold
+        panels.append({"name": name, "picture": draw(image, marked, line), "dice": round(dice_iou(marked, true)[0], 2)})
     return {"file": row.file, "type": row.class_name, "panels": panels}
 
 
@@ -78,6 +78,11 @@ def main() -> None:
     test = load_split("splits.csv", "test")
     page = Path("demo.html").read_bytes()
 
+    @lru_cache(maxsize=50)  # the networks run once per image; moving the slider only changes the threshold
+    def probabilities(file: str) -> dict:
+        image = read_image(IMAGES / file, SIZE)
+        return {name: predict(model, image, device) for name, model in networks.items()}
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             url = urlparse(self.path)
@@ -90,7 +95,7 @@ def main() -> None:
                 q = {k: v[0] for k, v in parse_qs(url.query).items()}
                 rows = test[test.file == q.get("file")]
                 if len(rows):
-                    data = answer(rows.iloc[0], networks, device, float(q.get("threshold", 0.5)), q.get("true", "1") == "1")
+                    data = answer(rows.iloc[0], probabilities(q["file"]), float(q.get("threshold", 0.5)), q.get("true", "1") == "1")
                     return self.reply(json.dumps(data).encode(), "application/json")
             self.send_error(404)
 

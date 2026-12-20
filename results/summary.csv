@@ -1,4 +1,3 @@
 model,parameters,val_dice,dice,dice_median,iou,dice_meningioma,dice_glioma,dice_pituitary,share_missed_dice_below_0.1
-otsu,0,0.0692,0.0702,0.0545,0.0373,0.0668,0.0959,0.0306,0.7576
 mlp,18817,0.1819,0.2065,0.1099,0.1387,0.4975,0.0778,0.1864,0.4805
 unet,7762465,0.7309,0.7519,0.8482,0.6528,0.8879,0.6569,0.8001,0.0541

@@ -9,7 +9,7 @@
   h1 { font-size: 30px; margin: 0 0 14px; }
   .controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-bottom: 18px; }
   button, select { font: inherit; padding: 6px 14px; }
-  #panels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  #panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 1150px; }
   #panels img { width: 100%; display: block; background: #000; aspect-ratio: 1; }
   #panels h2 { font-size: 22px; margin: 0 0 6px; }
   .dice { font-size: 26px; font-weight: bold; margin-top: 6px; min-height: 34px; }
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<h1>Brain tumor segmentation: three methods</h1>
+<h1>Brain tumor segmentation: MLP and U-Net</h1>
 <div class="controls">
   <label>Tumor type
     <select id="type"><option value="">all</option><option>meningioma</option><option>glioma</option><option>pituitary</option></select>
@@ -27,25 +27,30 @@
   <button id="next">Next</button>
   <button id="random">Random image</button>
   <label><input type="checkbox" id="true" checked> show the true tumor</label>
-  <label>Threshold <input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.5"> <span id="value">0.50</span></label>
+  <label>Tumor if probability is above <input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.5"> <span id="value">0.50</span></label>
 </div>
 <div id="panels"></div>
 <p id="info"></p>
-<p><span class="green">Green line</span>: tumor drawn by doctors. <span class="orange">Orange</span>: pixels marked by the method.
-Threshold: from which probability a pixel counts as tumor (MLP and U-Net).</p>
+<p><span class="green">Green line</span>: tumor drawn by doctors. <span class="orange">Orange</span>: pixels marked by the network.
+Both networks give every pixel a tumor probability from 0 to 1. The slider sets the limit for both, 0.50 is the standard.</p>
 <script>
 const $ = id => document.getElementById(id);
-let all = [], list = [], index = 0, request = 0;
+let all = [], list = [], index = 0, busy = false, again = false;
 
 async function show() {
-  const mine = ++request, threshold = (+$("threshold").value).toFixed(2);
-  $("value").textContent = threshold;
-  const answer = await fetch(`/predict?file=${list[index].file}&threshold=${threshold}&true=${$("true").checked ? 1 : 0}`);
-  const data = await answer.json();
-  if (mine !== request) return;  // a newer click is already on its way
-  $("panels").innerHTML = data.panels.map(p =>
-    `<div><h2>${p.name}</h2><img src="${p.picture}" alt="${p.name}"><div class="dice">${p.dice === null ? "" : "Dice " + p.dice.toFixed(2)}</div></div>`).join("");
-  $("info").textContent = `Test image ${data.file}, ${data.type} (${index + 1} of ${list.length})`;
+  $("value").textContent = (+$("threshold").value).toFixed(2);
+  if (busy) { again = true; return; }  // one request at a time, then the newest state
+  busy = true;
+  const url = `/predict?file=${list[index].file}&threshold=${$("threshold").value}&true=${$("true").checked ? 1 : 0}`;
+  try {
+    const data = await (await fetch(url)).json();
+    $("panels").innerHTML = data.panels.map(p =>
+      `<div><h2>${p.name}</h2><img src="${p.picture}" alt="${p.name}"><div class="dice">${p.dice === null ? "" : "Dice " + p.dice.toFixed(2)}</div></div>`).join("");
+    $("info").textContent = `Test image ${data.file}, ${data.type} (${list.findIndex(r => r.file === data.file) + 1} of ${list.length})`;
+  } finally {
+    busy = false;
+    if (again) { again = false; show(); }
+  }
 }
 function move(step) { index = (index + step + list.length) % list.length; show(); }
 function random() { index = Math.floor(Math.random() * list.length); show(); }

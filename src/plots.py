@@ -43,7 +43,7 @@ def _contour_legend(fig, pred=True):
 
     lines = [Line2D([], [], color=TRUE_COLOR, lw=2.5, label="tumor drawn by doctors (dataset mask)")]
     if pred:
-        lines.append(Line2D([], [], color=PRED_COLOR, lw=2.5, ls="--", label="tumor found by the method"))
+        lines.append(Line2D([], [], color=PRED_COLOR, lw=2.5, ls="--", label="tumor found by the network"))
     fig.legend(handles=lines, loc="lower center", ncols=2, frameon=False, fontsize=11)
 
 
@@ -153,7 +153,7 @@ def plot_prediction(image, probs, true, path) -> None:
 
 
 def plot_comparison(images, masks, probs: dict, labels, path) -> None:
-    """The same images seen by several methods. Top row: the slice with the true tumor."""
+    """The same images seen by several networks. Top row: the slice with the true tumor."""
     n = len(images)
     fig, axes = plt.subplots(len(probs) + 1, n, figsize=(2.3 * n + 0.4, 2.3 * (len(probs) + 1) + 0.9), squeeze=False)
     for k in range(n):
@@ -168,29 +168,7 @@ def plot_comparison(images, masks, probs: dict, labels, path) -> None:
                     bbox=dict(facecolor="black", alpha=0.7, lw=0, pad=3))
     for ax, text in zip(axes[:, 0], ["True tumor", *probs]):
         ax.set_ylabel(text, fontsize=18, color=INK)
-    fig.text(0.5, 0.012, "Green line: tumor drawn by doctors. Orange: pixels that the method marks as tumor.", ha="center", fontsize=11)
+    fig.text(0.5, 0.012, "Green line: tumor drawn by doctors. Orange: pixels that the network marks as tumor.", ha="center", fontsize=11)
     fig.tight_layout(rect=(0, 0.035, 1, 1), w_pad=0.3, h_pad=0.4)
     fig.savefig(path, dpi=140)
-    plt.close(fig)
-
-
-def plot_dice_by_size(result, path) -> None:
-    """Average Dice for small, medium and large tumors, one bar per tumor type."""
-    sizes = list(dict.fromkeys(result["size"]))
-    fig, ax = plt.subplots(figsize=(8, 4.2))
-    for k, (name, color) in enumerate(zip(CLASS_NAMES, ("#257de0", "#f47230", "#00a383"))):
-        part = result[result.class_name == name].set_index("size").loc[sizes]
-        x = np.arange(len(sizes)) + (k - 1) * 0.27
-        ax.bar(x, part.dice, width=0.25, color=color, label=name)
-        for xi, dice, n in zip(x, part.dice, part.images):
-            ax.text(xi, dice + 0.015, f"{dice:.2f}", ha="center", fontsize=12, color=INK)
-            ax.text(xi, 0.02, f"n={n}", ha="center", fontsize=10, color="white")
-    total = result[result.class_name == "all"].set_index("size").loc[sizes]
-    ax.set_xticks(range(len(sizes)), [f"{s}\n{r['min_area_%']:.1f} to {r['max_area_%']:.1f}% of the image" for s, r in total.iterrows()], fontsize=11)
-    ax.set(ylim=(0, 1.05), ylabel="Average Dice")
-    ax.tick_params(axis="x", length=0)
-    ax.spines[["top", "right"]].set_visible(False)
-    fig.legend(loc="upper center", ncols=3, frameon=False, fontsize=12)
-    fig.tight_layout(rect=(0, 0, 1, 0.93))
-    fig.savefig(path, dpi=150)
     plt.close(fig)

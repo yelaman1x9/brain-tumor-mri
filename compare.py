@@ -1,6 +1,6 @@
-"""Compare the three methods on the same test images: Otsu threshold, MLP, U-Net.
+"""Compare the two networks on the same test images: MLP and U-Net.
 
-python compare.py      (after otsu.py and evaluate.py for both networks)
+python compare.py      (after evaluate.py for both networks)
 
 Saves results/summary.csv and results/comparison.png.
 """
@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pandas as pd
 
-from otsu import predict as predict_otsu
 from src.models import build_model
 from src.plots import plot_comparison
 from src.segmentation import make_segmentation_loader, predict_probs
@@ -17,7 +16,7 @@ from src.train_utils import get_device, load_checkpoint, load_config, set_seed
 
 
 def main() -> None:
-    rows = [json.loads(Path(f"results/{name}/test_metrics.json").read_text()) for name in ("otsu", "mlp", "unet")]
+    rows = [json.loads(Path(f"results/{name}/test_metrics.json").read_text()) for name in ("mlp", "unet")]
     columns = ["model", "parameters", "val_dice", "dice", "dice_median", "iou",
                "dice_meningioma", "dice_glioma", "dice_pituitary", "share_missed_dice_below_0.1"]
     summary = pd.DataFrame(rows)[columns]
@@ -29,7 +28,7 @@ def main() -> None:
     device = get_device()
     loader = make_segmentation_loader(cfg, "test")
     data = loader.dataset
-    probs = {"Otsu": predict_otsu(data)}
+    probs = {}
     for name, title in (("mlp", "MLP"), ("unet", "U-Net")):
         checkpoint = load_checkpoint(f"checkpoints/{name}.pt", device)
         model = build_model(checkpoint["config"]).to(device)
