@@ -94,7 +94,7 @@ by Jun Cheng et al.: 3064 slices from 233 patients.
 
 - **Split by patient.** Slices of one patient look alike, so a random split of images would leak
   information into the test set. [splits.csv](splits.csv) is fixed; the code
-  asserts that no patient is in two parts every time it loads the file.
+  asserts that no patient ID is in two parts every time it loads the file.
 - **Preprocessing.** Each image is scaled to [0, 1] by its own minimum and 99.5th percentile, then resized
   to 256×256.
 - **Augmentation** (train only): flip, rotation, shift up to 5%, size 90 to 110%, brightness and contrast ±15%, light blur. The mask moves
@@ -216,7 +216,7 @@ results.ipynb           all results and figures in one notebook (reads results/,
 results/<method>/       history, curves, test metrics, predictions, pictures
 results/experiments/    validation results of the three training versions
 docs/report.docx        written report: introduction, main part, teamwork, conclusion, references, appendix (also as report.pdf)
-docs/presentation.pptx  15 slides with speaker notes and 10 backup slides for questions (also as presentation.pdf)
+docs/presentation.pptx  20 slides with speaker notes and 5 backup slides for questions (also as presentation.pdf)
 ```
 
 `data/` and `checkpoints/` are not in the repository; the checkpoints are attached to the release.
