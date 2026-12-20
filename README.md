@@ -26,7 +26,7 @@ Test set: 462 images of 34 patients that were not used for training or model sel
 | **U-Net** | 7,764,004 | 0.763 | **0.792** | 0.884 | 0.703 | 0.913 | 0.704 | 0.841 | 5.4% |
 
 - **MLP**: simple neural baseline. Fully connected layers look at the 9×9 square around a pixel and decide about its center. The type comes from the average over all pixels.
-- **U-Net**: convolutional network, sees a large part of the image. MLP and U-Net use the same data, loss and training settings.
+- **U-Net**: convolutional network, one pixel of the mask sees up to 188×188 pixels. MLP and U-Net use the same data, loss and training settings.
 
 ![Both networks on the same test images](results/comparison.png)
 
@@ -170,6 +170,14 @@ curl -L --create-dirs -o checkpoints/mlp.pt https://github.com/yelaman1x9/brain-
 
 In Windows PowerShell 5.1 type `curl.exe` instead of `curl`.
 
+## How to check the results
+
+1. Install the packages, prepare the data and download the checkpoints (sections above).
+2. Run `evaluate.py` for `unet` and `mlp`. It calculates the test results again and writes them to `results/<method>/`.
+3. Run `git status`. If no file in `results/` changed, the numbers are the same as in this repository. On another GPU the last digits can differ.
+
+`results/<method>/test_predictions.csv` has the Dice and the predicted type of every test image, so the tables can also be calculated without a GPU.
+
 ## Training setup
 
 Input 1×256×256, outputs 1×256×256 (mask) and 3 (type), channels 32-64-128-256-512. Adam, batch size 16, seed 42 with
@@ -207,8 +215,8 @@ splits.csv              fixed patient-level split
 results.ipynb           all results and figures in one notebook (reads results/, no training)
 results/<method>/       history, curves, test metrics, predictions, pictures
 results/experiments/    validation results of the three training versions
-docs/report.docx        written report with 14 references (also as report.pdf)
-docs/presentation.pptx  slides for the defense with speaker notes (also as presentation.pdf)
+docs/report.docx        written report: introduction, main part, teamwork, conclusion, references, appendix (also as report.pdf)
+docs/presentation.pptx  15 slides with speaker notes and 10 backup slides for questions (also as presentation.pdf)
 ```
 
 `data/` and `checkpoints/` are not in the repository; the checkpoints are attached to the release.
