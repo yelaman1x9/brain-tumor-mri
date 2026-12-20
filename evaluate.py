@@ -1,4 +1,4 @@
-"""Evaluate a trained network: Dice, IoU, pictures of good and bad results.
+"""Evaluate a trained network: Dice, IoU, accuracy of the tumor type, pictures of good and bad results.
 
 python evaluate.py --config configs/unet.yaml --checkpoint checkpoints/unet.pt
 
@@ -9,15 +9,17 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
+from src.dataset import CLASS_NAMES
 from src.models import build_model, count_parameters
-from src.plots import plot_dice_by_class, plot_segmentation
+from src.plots import plot_confusion, plot_dice_by_class, plot_segmentation
 from src.segmentation import dice_iou, make_segmentation_loader, predict_probs
 from src.train_utils import get_device, load_checkpoint, load_config, set_seed
 
 
-def save_report(name: str, info: dict, data, probs: np.ndarray, split: str, seed: int) -> None:
-    """Scores and pictures for one method. probs: (N, 256, 256), above 0.5 = tumor."""
+def save_report(name: str, info: dict, data, probs: np.ndarray, type_probs, split: str, seed: int) -> None:
+    """Scores and pictures for one network. probs: (N, 256, 256), above 0.5 = tumor. type_probs: (N, 3)."""
     images, masks = data.images[:, 0].numpy(), data.masks[:, 0].numpy()
     preds = probs > 0.5
 
@@ -41,6 +43,14 @@ def save_report(name: str, info: dict, data, probs: np.ndarray, split: str, seed
     }
     out_dir = Path("results") / name
     out_dir.mkdir(parents=True, exist_ok=True)
+    table["predicted_type"] = [CLASS_NAMES[i] for i in type_probs.argmax(axis=1)]
+    right = table.predicted_type == table.class_name
+    result["type_accuracy"] = right.mean()
+    result.update({f"type_accuracy_{c}": v for c, v in right.groupby(table.class_name).mean().items()})
+    # rows: true type, columns: predicted type
+    confusion = pd.crosstab(table.class_name, table.predicted_type).reindex(index=CLASS_NAMES, columns=CLASS_NAMES, fill_value=0)
+    confusion.to_csv(out_dir / f"{split}_confusion.csv", lineterminator="\n")
+    plot_confusion(confusion, out_dir / f"{split}_confusion.png")
     result = {k: float(v) if isinstance(v, np.floating) else v for k, v in result.items()}
     (out_dir / f"{split}_metrics.json").write_text(json.dumps(result, indent=2) + "\n", newline="\n")
     table.to_csv(out_dir / f"{split}_predictions.csv", index=False, float_format="%.4f", lineterminator="\n")
@@ -81,9 +91,9 @@ def main() -> None:
     model.load_state_dict(checkpoint["model"])
 
     loader = make_segmentation_loader(cfg, args.split)
-    probs = predict_probs(model, loader, device)  # (N, 256, 256)
+    probs, type_probs = predict_probs(model, loader, device)  # (N, 256, 256) and (N, 3)
     info = {"parameters": count_parameters(model), "best_epoch": checkpoint["epoch"], "val_dice": checkpoint["val_dice"]}
-    save_report(name, info, loader.dataset, probs, args.split, cfg["seed"])
+    save_report(name, info, loader.dataset, probs, type_probs, args.split, cfg["seed"])
 
 
 if __name__ == "__main__":

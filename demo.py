@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 import torch
 
-from src.dataset import load_split, read_image
+from src.dataset import CLASS_NAMES, load_split, read_image
 from src.models import build_model
 from src.segmentation import dice_iou, read_mask
 from src.train_utils import get_device, load_checkpoint
@@ -35,9 +35,11 @@ def load_network(path: str, device) -> torch.nn.Module:
 
 
 @torch.no_grad()
-def predict(model, image: np.ndarray, device) -> np.ndarray:
+def predict(model, image: np.ndarray, device) -> tuple:
     x = (torch.from_numpy(image)[None, None] - 0.5) / 0.5      # (1, 1, 256, 256), values -1..1
-    return model(x.to(device)).sigmoid()[0, 0].cpu().numpy()   # (256, 256), probability of every pixel
+    logits, type_logits = model(x.to(device))                  # (1, 1, 256, 256) and (1, 3)
+    types = type_logits.softmax(dim=1)[0].tolist()
+    return logits.sigmoid()[0, 0].cpu().numpy(), types         # probability of every pixel, probability of every type
 
 
 def draw(image: np.ndarray, marked: np.ndarray | None = None, true: np.ndarray | None = None) -> str:
@@ -61,10 +63,11 @@ def answer(row, probs: dict, threshold: float, show_true: bool) -> dict:
     """Pictures and scores for one image. A pixel is tumor if its probability is above the threshold."""
     image, true = read_image(IMAGES / row.file, SIZE), read_mask(MASKS / row.file, SIZE)
     line = true if show_true else None
-    panels = [{"name": "MRI slice", "picture": draw(image, true=line), "dice": None}]
-    for name, p in probs.items():
+    panels = [{"name": "MRI slice", "picture": draw(image, true=line), "dice": None, "types": None}]
+    for name, (p, types) in probs.items():
         marked = p > threshold
-        panels.append({"name": name, "picture": draw(image, marked, line), "dice": round(dice_iou(marked, true)[0], 2)})
+        panels.append({"name": name, "picture": draw(image, marked, line), "dice": round(dice_iou(marked, true)[0], 2),
+                       "types": [{"name": n, "p": v} for n, v in zip(CLASS_NAMES, types)]})
     return {"file": row.file, "type": row.class_name, "panels": panels}
 
 

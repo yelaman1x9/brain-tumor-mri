@@ -23,7 +23,7 @@ def main() -> None:
         cfg = load_config(path)
         set_seed(cfg["seed"])
         model = build_model(cfg).to(get_device()).eval()
-        images, masks = next(iter(make_segmentation_loader(cfg, "train", max_images=cfg["train"]["batch_size"])))
+        images, masks, _ = next(iter(make_segmentation_loader(cfg, "train", max_images=cfg["train"]["batch_size"])))
 
         print(f"\n=== {cfg['name']}: {count_parameters(model):,} trainable parameters ===")
         print(f"{'input':34s} {tuple(images.shape)}, values {images.min():.2f}..{images.max():.2f}")
@@ -33,7 +33,7 @@ def main() -> None:
                     lambda m, _, out, name=name: print(f"{name + ' ' + type(m).__name__:34s} {tuple(out.shape)}")
                 )
         with torch.no_grad():
-            logits = model(images.to(get_device()))
+            logits, _ = model(images.to(get_device()))
         assert logits.shape == masks.shape
 
 

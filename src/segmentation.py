@@ -1,4 +1,4 @@
-"""Everything the segmentation task needs: dataset with masks, loss, Dice and IoU."""
+"""Dataset with masks and tumor types, loss, Dice and IoU, prediction."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -23,21 +23,32 @@ def read_mask(path, image_size: int) -> np.ndarray:
     return (mask >= 0.5).astype(np.float32)
 
 
-class SegmentationDataset(Dataset):
-    """Pairs (image, mask). Augmentations move the image and its mask together."""
+def make_augmentation(rotation: float, blur: float) -> v2.Compose:
+    """Random changes of a training image. rotation: largest angle in degrees, blur: share of blurred images."""
+    steps = [
+        v2.RandomHorizontalFlip(p=0.5),
+        # rotation, shift up to 5%, size 90..110%: the image and the mask move together
+        v2.RandomAffine(degrees=rotation, translate=(0.05, 0.05), scale=(0.9, 1.1), interpolation=v2.InterpolationMode.BILINEAR),
+        v2.ColorJitter(brightness=0.15, contrast=0.15),  # this and the blur change only the image, not the mask
+    ]
+    if blur > 0:
+        steps.append(v2.RandomApply([v2.GaussianBlur(kernel_size=3, sigma=(0.1, 1.0))], p=blur))
+    return v2.Compose(steps)
 
-    def __init__(self, df: pd.DataFrame, image_dir, mask_dir, image_size: int, train: bool):
+
+class SegmentationDataset(Dataset):
+    """Triples (image, mask, tumor type). Augmentations move the image and its mask together."""
+
+    def __init__(self, df: pd.DataFrame, image_dir, mask_dir, image_size: int, augment: dict | None = None):
         self.df = df.reset_index(drop=True)
         with ThreadPoolExecutor(max_workers=8) as pool:
             images = list(pool.map(lambda n: read_image(Path(image_dir) / n, image_size), self.df.file))
             masks = list(pool.map(lambda n: read_mask(Path(mask_dir) / n, image_size), self.df.file))
         self.images = torch.from_numpy(np.stack(images)).unsqueeze(1)  # (N, 1, H, W)
         self.masks = torch.from_numpy(np.stack(masks)).unsqueeze(1)    # (N, 1, H, W)
+        self.types = torch.tensor(self.df.label.to_numpy() - 1)        # (N,), index in CLASS_NAMES
         # training images change a little every time, so the network cannot simply remember them
-        self.augment = v2.Compose([
-            v2.RandomHorizontalFlip(p=0.5),
-            v2.RandomRotation(degrees=10, interpolation=v2.InterpolationMode.BILINEAR),
-        ]) if train else None
+        self.augment = make_augmentation(**augment) if augment else None
 
     def __len__(self) -> int:
         return len(self.df)
@@ -48,15 +59,16 @@ class SegmentationDataset(Dataset):
             # tv_tensors tell torchvision what is what: the mask stays exactly 0 or 1 after rotation
             image, mask = self.augment(tv_tensors.Image(image), tv_tensors.Mask(mask))
             image, mask = image.as_subclass(torch.Tensor), mask.as_subclass(torch.Tensor)
-        return (image - 0.5) / 0.5, mask  # image values [0, 1] -> [-1, 1]
+        return (image - 0.5) / 0.5, mask, self.types[index]  # image values [0, 1] -> [-1, 1]
 
 
-def make_segmentation_loader(cfg: dict, part: str, max_images: int | None = None) -> DataLoader:
+def make_segmentation_loader(cfg: dict, part: str, max_images: int | None = None, stage: str = "train") -> DataLoader:
     df = load_split(cfg["data"]["splits"], part)
     if max_images is not None and max_images < len(df):
         df = df.sample(n=max_images, random_state=cfg["seed"])
     train = part == "train"
-    dataset = SegmentationDataset(df, cfg["data"]["image_dir"], cfg["data"]["mask_dir"], cfg["data"]["image_size"], train)
+    dataset = SegmentationDataset(df, cfg["data"]["image_dir"], cfg["data"]["mask_dir"], cfg["data"]["image_size"],
+                                  cfg[stage]["augment"] if train else None)
     generator = torch.Generator().manual_seed(cfg["seed"])
     return DataLoader(dataset, batch_size=cfg["train"]["batch_size"], shuffle=train, generator=generator, pin_memory=True)
 
@@ -75,6 +87,11 @@ def segmentation_loss(logits: torch.Tensor, masks: torch.Tensor) -> torch.Tensor
     return bce + (1 - soft_dice).mean()
 
 
+def total_loss(logits: torch.Tensor, type_logits: torch.Tensor, masks: torch.Tensor, types: torch.Tensor) -> torch.Tensor:
+    """Loss of the mask + loss of the tumor type: cross-entropy of (B, 3) logits and (B,) correct types."""
+    return segmentation_loss(logits, masks) + F.cross_entropy(type_logits, types)
+
+
 def dice_iou(pred: np.ndarray, true: np.ndarray) -> tuple[float, float]:
     """Overlap of two binary masks: 0 = no overlap, 1 = identical.
 
@@ -88,7 +105,12 @@ def dice_iou(pred: np.ndarray, true: np.ndarray) -> tuple[float, float]:
 
 
 @torch.no_grad()
-def predict_probs(model, loader, device) -> np.ndarray:
-    """Tumor probability of every pixel for all images: (N, H, W)."""
+def predict_probs(model, image_batches, device) -> tuple[np.ndarray, np.ndarray]:
+    """Tumor probability of every pixel (N, H, W) and of every type (N, 3)."""
     model.eval()
-    return np.concatenate([model(images.to(device)).sigmoid()[:, 0].cpu().numpy() for images, _ in loader])
+    pixels, types = [], []
+    for images, *_ in image_batches:
+        logits, type_logits = model(images.to(device))
+        pixels.append(logits.sigmoid()[:, 0].cpu().numpy())
+        types.append(type_logits.softmax(dim=1).cpu().numpy())
+    return np.concatenate(pixels), np.concatenate(types)

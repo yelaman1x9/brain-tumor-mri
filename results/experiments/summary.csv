@@ -1,0 +1,4 @@
+version,changes,best_epoch,val_dice,val_type_accuracy
+1,"first version: flip, rotation up to 10 degrees",48,0.7343,0.9267
+2,"+ shift, size, brightness and falling learning rate",44,0.7437,0.9418
+3,"+ 30 epochs, rotation up to 25 degrees, light blur",78,0.7629,0.9461

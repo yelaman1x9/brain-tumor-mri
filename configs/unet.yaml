@@ -1,4 +1,4 @@
-# U-Net written from scratch: segmentation, finds the tumor pixel by pixel
+# U-Net written from scratch with two outputs: tumor mask and tumor type
 name: unet             # run name: results/<name>/, checkpoints/<name>.pt
 seed: 42
 
@@ -12,9 +12,16 @@ data:
 model:
   type: unet
   channels: [32, 64, 128, 256, 512]  # channels on each level, from top to bottom
+  types: 3             # meningioma, glioma, pituitary
 
 train:
   batch_size: 16
-  lr: 0.001
+  lr: 0.001            # falls to 0 along a cosine curve
   epochs: 50           # maximum number of epochs
-  patience: 10         # stop after this many epochs without a better val Dice
+  patience: 15         # stop after this many epochs without a better val Dice
+  augment: {rotation: 10, blur: 0}     # plus flip, shift, size, brightness and contrast
+
+more:                  # second stage: python train.py --config ... --more
+  lr: 0.0003           # starts smaller and falls to 0 again
+  epochs: 30           # added to the epochs of the first stage
+  augment: {rotation: 25, blur: 0.3}   # larger angles, 30% of the images slightly blurred

@@ -49,8 +49,9 @@ def _contour_legend(fig, pred=True):
 
 def plot_history(history, path) -> None:
     best = history.loc[history.val_dice.idxmax()]
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
-    for ax, metric, name in zip(axes, ["loss", "dice"], ["Loss (cross-entropy + 1 - Dice)", "Dice"]):
+    panels = {"loss": "Loss", "dice": "Dice (mask)", "type_accuracy": "Accuracy (tumor type)"}
+    fig, axes = plt.subplots(1, len(panels), figsize=(5.5 * len(panels), 4))
+    for ax, (metric, name) in zip(axes, panels.items()):
         ax.plot(history.epoch, history[f"train_{metric}"], color=TRAIN_COLOR, lw=2, label="train")
         ax.plot(history.epoch, history[f"val_{metric}"], color=VAL_COLOR, lw=2, label="validation")
         ax.axvline(best.epoch, color=MUTED, lw=1, ls=":", label=f"best epoch ({int(best.epoch)})")
@@ -60,7 +61,8 @@ def plot_history(history, path) -> None:
         ax.grid(axis="y", color=GRID, lw=0.8)
         ax.spines[["top", "right"]].set_visible(False)
         ax.set_ylim(bottom=0)
-    axes[1].set_ylim(0, 1)
+    for ax in axes[1:]:
+        ax.set_ylim(0, 1)
     fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncols=3, frameon=False)
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(path, dpi=150)
@@ -139,12 +141,34 @@ def plot_dice_by_class(table, path) -> None:
     plt.close(fig)
 
 
-def plot_prediction(image, probs, true, path) -> None:
-    """One image: slice | probability of every pixel | outline."""
+def plot_confusion(table, path) -> None:
+    """How often each true type (row) gets each predicted type (column). The diagonal is correct."""
+    values = table.to_numpy()
+    share = values / values.sum(axis=1, keepdims=True)
+    fig, ax = plt.subplots(figsize=(6, 4.8))
+    ax.imshow(share, cmap="Blues", vmin=0, vmax=1)
+    for r in range(len(values)):
+        for c in range(len(values)):
+            ax.text(c, r, f"{values[r, c]}\n{share[r, c]:.0%}", ha="center", va="center", fontsize=14,
+                    color="white" if share[r, c] > 0.5 else INK)
+    ax.set_xticks(range(len(values)), table.columns, fontsize=12)
+    ax.set_yticks(range(len(values)), table.index, fontsize=12)
+    ax.set_xlabel("Predicted type", fontsize=12, color=MUTED)
+    ax.set_ylabel("True type", fontsize=12, color=MUTED)
+    ax.tick_params(length=0)
+    ax.spines[:].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+
+
+def plot_prediction(image, probs, true, path, tumor_type: str) -> None:
+    """One image: slice | probability of every pixel | outline and tumor type."""
     fig, axes = plt.subplots(1, 3, figsize=(11, 4.4))
     _show(axes[0], image, "1. MRI slice")
     _heat(axes[1], image, probs, "2. Tumor probability of every pixel (red = sure)")
     _contours(axes[2], image, true, probs > 0.5, f"3. Outline, {(probs > 0.5).mean():.1%} of the image")
+    axes[2].set_xlabel(f"Type: {tumor_type}", fontsize=12, color=INK)
     if true is not None:
         _contour_legend(fig)
     fig.tight_layout(rect=(0, 0.07, 1, 1))

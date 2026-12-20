@@ -1,4 +1,4 @@
-"""Find the tumor on one image.
+"""Find the tumor on one image and name its type.
 
 python predict.py --image data/processed/images/243.png
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import torch
 
-from src.dataset import read_image
+from src.dataset import CLASS_NAMES, read_image
 from src.models import build_model
 from src.plots import plot_prediction
 from src.segmentation import dice_iou, read_mask
@@ -32,10 +32,14 @@ def main() -> None:
 
     image = read_image(args.image, checkpoint["config"]["data"]["image_size"])  # (256, 256), values 0..1
     x = (torch.from_numpy(image)[None, None] - 0.5) / 0.5                        # (1, 1, 256, 256), values -1..1
-    probs = model(x.to(device)).sigmoid()[0, 0].cpu().numpy()                    # (256, 256), probability of every pixel
+    logits, type_logits = model(x.to(device))                                    # (1, 1, 256, 256) and (1, 3)
+    probs = logits.sigmoid()[0, 0].cpu().numpy()                                 # (256, 256), probability of every pixel
     pred = probs > 0.5
     print(f"Image: {args.image}")
     print(f"Tumor area: {pred.mean():.2%} of the image" if pred.any() else "No tumor found")
+    p = type_logits.softmax(dim=1)[0].tolist()                                   # 3 probabilities, sum = 1
+    tumor_type = f"{CLASS_NAMES[p.index(max(p))]} ({max(p):.0%})"
+    print("Type: " + ", ".join(f"{name} {v:.1%}" for name, v in zip(CLASS_NAMES, p)))
 
     # only for images of this dataset: same folder, neighbour folder "masks"
     mask_path = args.image.resolve().parent.parent / "masks" / args.image.name
@@ -45,7 +49,7 @@ def main() -> None:
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     out = args.out_dir / f"{args.image.stem}.png"
-    plot_prediction(image, probs, true, out)
+    plot_prediction(image, probs, true, out, tumor_type)
     print(f"Saved {out}")
 
 

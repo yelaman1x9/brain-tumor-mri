@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.plots import GRID, INK, MUTED, plt  # noqa: E402
 from src.train_utils import load_config  # noqa: E402
 
-DOWN, UP, SKIP, BOTTOM = "#257de0", "#f47230", "#00a383", "#0e3d7e"
+DOWN, UP, SKIP, BOTTOM, TYPE = "#257de0", "#f47230", "#00a383", "#0e3d7e", "#8e2f9e"
 
 
 def main() -> None:
@@ -53,10 +53,15 @@ def main() -> None:
     arrow((2.75, y[0]), (left[0] - 0.85, y[0]), INK)
     ax.text(1.4, y[0], f"MRI slice\n1 channel\n{size}×{size}", ha="center", va="center", fontsize=12.5, color=INK)
     arrow((right[0] + 0.85, y[0]), (right[0] + 2.2, y[0]), INK)
-    ax.text(right[0] + 4.3, y[0], f"tumor probability\nof every pixel\n{size}×{size}", ha="center", va="center", fontsize=12.5, color=INK)
+    ax.text(right[0] + 4.3, y[0], f"MASK: tumor\nprobability\nof every pixel\n{size}×{size}", ha="center", va="center", fontsize=12.5, color=INK)
 
     ax.text(3.2, 3.6, "ENCODER\nimage gets smaller\nWHAT is in the image?", ha="center", va="center", fontsize=13, color=DOWN, weight="bold", linespacing=1.4)
     ax.text(2 * left[-1] - 3.2, 3.6, "DECODER\nsize is restored\nWHERE exactly is it?", ha="center", va="center", fontsize=13, color=UP, weight="bold", linespacing=1.4)
+    # second output: the type head starts at the bottom of the U
+    arrow((left[-1] + 0.85, y[-1]), (left[-1] + 3.1, y[-1]), TYPE)
+    ax.text(left[-1] + 3.3, y[-1], f"average over the image: {channels[-1]} numbers\nLinear: {cfg['model']['types']} numbers = TUMOR TYPE",
+            ha="left", va="center", fontsize=12.5, color=TYPE, weight="bold", linespacing=1.4)
+
     ax.text(left[-1], -0.95, "Number in a box = channels. Each box = two times (Conv 3×3, BatchNorm, ReLU).", ha="center", fontsize=11.5, color=MUTED)
 
     out = Path("results/unet/architecture.png")

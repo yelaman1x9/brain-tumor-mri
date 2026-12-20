@@ -18,7 +18,7 @@ from src.train_utils import get_device, load_checkpoint, load_config, set_seed
 def main() -> None:
     rows = [json.loads(Path(f"results/{name}/test_metrics.json").read_text()) for name in ("mlp", "unet")]
     columns = ["model", "parameters", "val_dice", "dice", "dice_median", "iou",
-               "dice_meningioma", "dice_glioma", "dice_pituitary", "share_missed_dice_below_0.1"]
+               "dice_meningioma", "dice_glioma", "dice_pituitary", "share_missed_dice_below_0.1", "type_accuracy"]
     summary = pd.DataFrame(rows)[columns]
     summary.to_csv("results/summary.csv", index=False, float_format="%.4f", lineterminator="\n")
     print(summary.T.to_string(header=False))
@@ -33,7 +33,7 @@ def main() -> None:
         checkpoint = load_checkpoint(f"checkpoints/{name}.pt", device)
         model = build_model(checkpoint["config"]).to(device)
         model.load_state_dict(checkpoint["model"])
-        probs[title] = predict_probs(model, loader, device)
+        probs[title], _ = predict_probs(model, loader, device)
 
     # the same random images as in evaluate.py: 2 per class, all from different patients
     shown = data.df.sample(frac=1, random_state=cfg["seed"]).drop_duplicates("pid").groupby("class_name").head(2).sort_values("class_name")

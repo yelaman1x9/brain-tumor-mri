@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Brain tumor segmentation demo</title>
+<title>Brain tumor demo</title>
 <style>
   body { font: 18px Calibri, Arial, sans-serif; color: #222; margin: 24px 32px; }
   h1 { font-size: 30px; margin: 0 0 14px; }
@@ -13,12 +13,13 @@
   #panels img { width: 100%; display: block; background: #000; aspect-ratio: 1; }
   #panels h2 { font-size: 22px; margin: 0 0 6px; }
   .dice { font-size: 26px; font-weight: bold; margin-top: 6px; min-height: 34px; }
+  .types { font-size: 18px; line-height: 1.5; } .types b { font-size: 22px; }
   .green { color: #00785f; } .orange { color: #c8501e; }
   @media (max-width: 800px) { #panels { grid-template-columns: repeat(2, 1fr); } }
 </style>
 </head>
 <body>
-<h1>Brain tumor segmentation: MLP and U-Net</h1>
+<h1>Where is the tumor and what type is it?</h1>
 <div class="controls">
   <label>Tumor type
     <select id="type"><option value="">all</option><option>meningioma</option><option>glioma</option><option>pituitary</option></select>
@@ -32,10 +33,18 @@
 <div id="panels"></div>
 <p id="info"></p>
 <p><span class="green">Green line</span>: tumor drawn by doctors. <span class="orange">Orange</span>: pixels marked by the network.
-Both networks give every pixel a tumor probability from 0 to 1. The slider sets the limit for both, 0.50 is the standard.</p>
+Both networks give every pixel a tumor probability from 0 to 1. The slider sets the limit for both, 0.50 is the standard.
+Both also name the tumor type; the slider does not change it.</p>
 <script>
 const $ = id => document.getElementById(id);
 let all = [], list = [], index = 0, busy = false, again = false;
+
+function typeText(types, truth) {
+  if (!types) return "";
+  const best = types.reduce((a, b) => b.p > a.p ? b : a), right = best.name === truth;
+  return `<div class="types"><b class="${right ? "green" : "orange"}">Type: ${best.name} (${right ? "correct" : "wrong"})</b><br>` +
+    types.map(t => `${t.name} ${(100 * t.p).toFixed(0)}%`).join(", ") + "</div>";
+}
 
 async function show() {
   $("value").textContent = (+$("threshold").value).toFixed(2);
@@ -45,8 +54,8 @@ async function show() {
   try {
     const data = await (await fetch(url)).json();
     $("panels").innerHTML = data.panels.map(p =>
-      `<div><h2>${p.name}</h2><img src="${p.picture}" alt="${p.name}"><div class="dice">${p.dice === null ? "" : "Dice " + p.dice.toFixed(2)}</div></div>`).join("");
-    $("info").textContent = `Test image ${data.file}, ${data.type} (${list.findIndex(r => r.file === data.file) + 1} of ${list.length})`;
+      `<div><h2>${p.name}</h2><img src="${p.picture}" alt="${p.name}"><div class="dice">${p.dice === null ? "" : "Dice " + p.dice.toFixed(2)}</div>${typeText(p.types, data.type)}</div>`).join("");
+    $("info").textContent = `Test image ${data.file}, true type: ${data.type} (${list.findIndex(r => r.file === data.file) + 1} of ${list.length})`;
   } finally {
     busy = false;
     if (again) { again = false; show(); }
