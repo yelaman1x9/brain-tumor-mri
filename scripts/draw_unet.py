@@ -53,16 +53,28 @@ def main() -> None:
     arrow((2.75, y[0]), (left[0] - 0.85, y[0]), INK)
     ax.text(1.4, y[0], f"MRI slice\n1 channel\n{size}×{size}", ha="center", va="center", fontsize=12.5, color=INK)
     arrow((right[0] + 0.85, y[0]), (right[0] + 2.2, y[0]), INK)
-    ax.text(right[0] + 4.3, y[0], f"MASK: tumor\nprobability\nof every pixel\n{size}×{size}", ha="center", va="center", fontsize=12.5, color=INK)
+    ax.text(right[0] + 4.3, y[0], f"OUTPUT 1: MASK\ntumor probability\nof every pixel\n{size}×{size}", ha="center", va="center", fontsize=12.5, color=INK)
 
-    ax.text(3.2, 3.6, "ENCODER\nimage gets smaller\nWHAT is in the image?", ha="center", va="center", fontsize=13, color=DOWN, weight="bold", linespacing=1.4)
-    ax.text(2 * left[-1] - 3.2, 3.6, "DECODER\nsize is restored\nWHERE exactly is it?", ha="center", va="center", fontsize=13, color=UP, weight="bold", linespacing=1.4)
+    ax.text(3.2, 4.6, "ENCODER\nimage gets smaller\nWHAT is in the image?", ha="center", va="center", fontsize=13, color=DOWN, weight="bold", linespacing=1.4)
+    ax.text(2 * left[-1] - 3.2, 4.6, "DECODER\nsize is restored\nWHERE exactly is it?", ha="center", va="center", fontsize=13, color=UP, weight="bold", linespacing=1.4)
     # second output: the type head starts at the bottom of the U
-    arrow((left[-1] + 0.85, y[-1]), (left[-1] + 3.1, y[-1]), TYPE)
-    ax.text(left[-1] + 3.3, y[-1], f"average over the image: {channels[-1]} numbers\nLinear: {cfg['model']['types']} numbers = TUMOR TYPE",
-            ha="left", va="center", fontsize=12.5, color=TYPE, weight="bold", linespacing=1.4)
+    def numbers(x, value, caption):
+        """Purple box: not an image any more, only a list of numbers."""
+        ax.add_patch(plt.Rectangle((x - 0.75, y[-1] - 0.45), 1.5, 0.9, color=TYPE, lw=0))
+        ax.text(x, y[-1], str(value), ha="center", va="center", color="white", fontsize=14, weight="bold")
+        ax.text(x, y[-1] - 0.57, caption, ha="center", va="top", color=MUTED, fontsize=11)
 
-    ax.text(left[-1], -0.95, "Number in a box = channels. Each box = two times (Conv 3×3, BatchNorm, ReLU).", ha="center", fontsize=11.5, color=MUTED)
+    average, scores = left[-1] + 4.4, left[-1] + 7.7
+    arrow((left[-1] + 0.85, y[-1]), (average - 0.85, y[-1]), TYPE)
+    ax.text((left[-1] + average) / 2, y[-1] + 0.2, "average over\nthe image", ha="center", va="bottom", color=TYPE, fontsize=12, weight="bold")
+    numbers(average, channels[-1], "numbers")
+    arrow((average + 0.85, y[-1]), (scores - 0.85, y[-1]), TYPE)
+    ax.text((average + scores) / 2, y[-1] + 0.2, "Linear", ha="center", va="bottom", color=TYPE, fontsize=12, weight="bold")
+    numbers(scores, cfg["model"]["types"], "scores")
+    arrow((scores + 0.85, y[-1]), (right[0] + 2.2, y[-1]), INK)
+    ax.text(right[0] + 4.3, y[-1], "OUTPUT 2: TYPE\nmeningioma,\nglioma or\npituitary tumor", ha="center", va="center", fontsize=12.5, color=INK)
+
+    ax.text(left[-1], -0.95, "Blue and orange boxes: number of channels, each box = two times (Conv 3×3, BatchNorm, ReLU).", ha="center", fontsize=11.5, color=MUTED)
 
     out = Path("results/unet/architecture.png")
     out.parent.mkdir(parents=True, exist_ok=True)
