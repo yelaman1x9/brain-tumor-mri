@@ -215,7 +215,7 @@ splits.csv              fixed patient-level split
 results.ipynb           all results and figures in one notebook (reads results/, no training)
 results/<method>/       history, curves, test metrics, predictions, pictures
 results/experiments/    validation results of the three training versions
-docs/report.docx        written report: introduction, main part, teamwork, conclusion, references, appendix (also as report.pdf)
+docs/report.docx        written report as a journal manuscript (IEEE Access format) with a course cover page (also as report.pdf)
 docs/presentation.pptx  20 slides with speaker notes and 5 backup slides for questions (also as presentation.pdf)
 ```
 
