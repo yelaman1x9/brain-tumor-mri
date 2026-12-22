@@ -26,7 +26,7 @@ Test set: 462 images of 34 patients that were not used for training or model sel
 | **U-Net** | 7,764,004 | 0.763 | **0.792** | 0.884 | 0.703 | 0.913 | 0.704 | 0.841 | 5.4% |
 
 - **MLP**: simple neural baseline. Fully connected layers look at the 9×9 square around a pixel and decide about its center. The type comes from the average over all pixels.
-- **U-Net**: convolutional network, one pixel of the mask sees up to 188×188 pixels. MLP and U-Net use the same data, loss and training settings.
+- **U-Net**: convolutional network, one pixel of the mask sees up to 204×204 pixels. MLP and U-Net use the same data, loss and training settings.
 
 ![Both networks on the same test images](results/comparison.png)
 
@@ -222,3 +222,22 @@ docs/Yelaman Serikov presentation.pptx    16 slides with speaker notes (also as 
 
 `data/` and `checkpoints/` are not in the repository; the checkpoints are attached to the release.
 Earlier versions: [v3.1](https://github.com/yelaman1x9/brain-tumor-mri/releases/tag/v3.1) (mask only) and [v2.0](https://github.com/yelaman1x9/brain-tumor-mri/releases/tag/v2.0).
+
+## References
+
+The sources cited in the report (author and year in the text).
+
+1. International Agency for Research on Cancer, “Brain, central nervous system: fact sheet,” Global Cancer Observatory, GLOBOCAN 2024 estimates. https://gco.iarc.who.int/today
+2. B. H. Menze et al., “The multimodal brain tumor image segmentation benchmark (BRATS),” IEEE Trans. Med. Imaging, vol. 34, no. 10, pp. 1993–2024, 2015. doi: 10.1109/TMI.2014.2377694
+3. J. Cheng, “Brain tumor dataset,” Figshare, 2017. doi: 10.6084/m9.figshare.1512427.v8
+4. J. Cheng et al., “Enhanced performance of brain tumor classification via tumor region augmentation and partition,” PLOS ONE, vol. 10, no. 10, e0140381, 2015. doi: 10.1371/journal.pone.0140381
+5. D. Ciresan, A. Giusti, L. Gambardella, J. Schmidhuber, “Deep neural networks segment neuronal membranes in electron microscopy images,” in NIPS 25, 2012.
+6. O. Ronneberger, P. Fischer, T. Brox, “U-Net: Convolutional networks for biomedical image segmentation,” in MICCAI, LNCS 9351, pp. 234–241, 2015. doi: 10.1007/978-3-319-24574-4_28
+7. Z. Sobhaninia et al., “Brain tumor segmentation using deep learning by type specific sorting of images,” 2018. arXiv: 1809.07786
+8. A. Chaurasia, E. Culurciello, “LinkNet: Exploiting encoder representations for efficient semantic segmentation,” in VCIP, 2017. arXiv: 1707.03718
+9. B. Maas, E. Zabeh, S. Arabshahi, “QuickTumorNet: Fast automatic multi-class segmentation of brain tumors,” 2020. arXiv: 2012.12410
+10. F. Isensee et al., “nnU-Net: A self-configuring method for deep learning-based biomedical image segmentation,” Nature Methods, vol. 18, pp. 203–211, 2021. doi: 10.1038/s41592-020-01008-z
+11. S. Ioffe, C. Szegedy, “Batch normalization: Accelerating deep network training by reducing internal covariate shift,” in ICML, PMLR 37, pp. 448–456, 2015.
+12. A. Paszke et al., “PyTorch: An imperative style, high-performance deep learning library,” in NeurIPS 32, 2019. arXiv: 1912.01703
+13. F. Milletari, N. Navab, S.-A. Ahmadi, “V-Net: Fully convolutional neural networks for volumetric medical image segmentation,” in 3DV, pp. 565–571, 2016. doi: 10.1109/3DV.2016.79
+14. D. P. Kingma, J. Ba, “Adam: A method for stochastic optimization,” in ICLR, 2015. arXiv: 1412.6980
