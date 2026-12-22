@@ -215,9 +215,9 @@ splits.csv              fixed patient-level split
 results.ipynb           all results and figures in one notebook (reads results/, no training)
 results/<method>/       history, curves, test metrics, predictions, pictures
 results/experiments/    validation results of the three training versions
-docs/Yelaman_Serikov_Report_Journal.docx  written report as a journal manuscript (IEEE Access format)
+docs/Yelaman Serikov report journal.docx  written report as a journal manuscript (IEEE Access format)
                                           with a course cover page (also as .pdf)
-docs/Yelaman_Serikov_Presentation.pptx    16 slides with speaker notes (also as .pdf and .docx)
+docs/Yelaman Serikov presentation.pptx    16 slides with speaker notes (also as .pdf and .docx)
 ```
 
 `data/` and `checkpoints/` are not in the repository; the checkpoints are attached to the release.
