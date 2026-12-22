@@ -217,7 +217,7 @@ results/<method>/       history, curves, test metrics, predictions, pictures
 results/experiments/    validation results of the three training versions
 docs/Yelaman Serikov report journal.docx  written report as a journal manuscript (IEEE Access format)
                                           with a course cover page (also as .pdf)
-docs/Yelaman Serikov presentation.pptx    17 slides with speaker notes (also as .pdf and .docx)
+docs/Yelaman Serikov presentation.pptx    19 slides with speaker notes (also as .pdf and .docx)
 ```
 
 `data/` and `checkpoints/` are not in the repository; the checkpoints are attached to the release.
