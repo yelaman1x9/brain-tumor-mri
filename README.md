@@ -137,7 +137,7 @@ python predict.py --image data/processed/images/243.png
 ```
 
 **Live demo** in the browser, with both networks side by side (needs the data and both checkpoints).
-The button "Your image" opens your own PNG or JPG picture:
+The button "Upload image" opens your own PNG or JPG picture:
 
 ```
 python demo.py
@@ -216,7 +216,7 @@ results.ipynb           all results and figures in one notebook (reads results/,
 results/<method>/       history, curves, test metrics, predictions, pictures
 results/experiments/    validation results of the three training versions
 docs/report.docx        written report as a journal manuscript (IEEE Access format) with a course cover page (also as report.pdf)
-docs/presentation.pptx  20 slides with speaker notes and 5 backup slides for questions (also as presentation.pdf)
+docs/presentation.pptx  15 slides with speaker notes (also as presentation.pdf)
 ```
 
 `data/` and `checkpoints/` are not in the repository; the checkpoints are attached to the release.

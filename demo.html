@@ -3,68 +3,156 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Brain tumor demo</title>
+<title>Brain tumor MRI: live demo</title>
 <style>
-  body { font: 18px Calibri, Arial, sans-serif; color: #222; margin: 24px 32px; }
-  h1 { font-size: 30px; margin: 0 0 14px; }
-  .controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-bottom: 18px; }
-  button, select { font: inherit; padding: 6px 14px; }
-  #panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 1150px; }
-  #panels img { width: 100%; display: block; background: #000; aspect-ratio: 1; }
-  #panels h2 { font-size: 22px; margin: 0 0 6px; }
-  .dice { font-size: 26px; font-weight: bold; margin-top: 6px; min-height: 34px; }
-  .types { font-size: 18px; line-height: 1.5; } .types b { font-size: 22px; }
-  .green { color: #00785f; } .orange { color: #c8501e; }
-  @media (max-width: 800px) { #panels { grid-template-columns: repeat(2, 1fr); } }
+  :root {
+    --bg: #0d1117; --card: #161b22; --line: #2a313c; --text: #e6edf3; --muted: #8b949e;
+    --accent: #4f8cff; --green: #4cd964; --orange: #ff8c28; --red: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 32px 28px 40px; }
+
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 22px; }
+  h1 { font-size: 30px; font-weight: 650; margin: 0; letter-spacing: -0.3px; }
+  .sub { color: var(--muted); margin-top: 4px; }
+  .legend { display: flex; gap: 18px; color: var(--muted); font-size: 14px; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .dot { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .dot.green { border: 2px solid var(--green); }
+  .dot.orange { background: var(--orange); opacity: .85; }
+
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line);
+             border-radius: 14px; padding: 10px 12px; margin-bottom: 22px; }
+  .seg { display: flex; background: var(--bg); border-radius: 10px; padding: 3px; }
+  .seg button { border: 0; background: none; color: var(--muted); padding: 7px 14px; border-radius: 8px; }
+  .seg button.on { background: var(--line); color: var(--text); }
+  button { font: inherit; font-size: 15px; cursor: pointer; color: var(--text); }
+  .btn { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; }
+  .btn:hover, .seg button:hover { color: #fff; border-color: #3d4654; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.1); }
+  #prev, #next { font-size: 20px; line-height: 1; padding: 6px 14px 8px; }
+  .spacer { flex: 1; }
+  .switch { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); cursor: pointer; user-select: none; font-size: 15px; }
+  .switch input { display: none; }
+  .track { width: 38px; height: 22px; border-radius: 11px; background: var(--line); position: relative; transition: .2s; }
+  .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch input:checked + .track { background: var(--green); }
+  .switch input:checked + .track::after { left: 19px; }
+  .switch input:disabled + .track { opacity: .35; }
+
+  #panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; }
+  .card.best { border-color: #2f5fb3; box-shadow: 0 0 0 1px #2f5fb3 inset; }
+  .head { display: flex; justify-content: space-between; align-items: center; margin: 2px 4px 12px; }
+  .head h2 { font-size: 19px; margin: 0; font-weight: 600; }
+  .tag { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+  .card img { width: 100%; aspect-ratio: 1; display: block; border-radius: 10px; background: #000; transition: opacity .15s; }
+  .loading img { opacity: .5; }
+
+  .score { display: flex; align-items: baseline; justify-content: space-between; margin: 14px 4px 6px; }
+  .score .label { color: var(--muted); font-size: 14px; }
+  .score .value { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .meter { height: 6px; background: var(--bg); border-radius: 3px; margin: 0 4px 14px; overflow: hidden; }
+  .meter div { height: 100%; background: var(--accent); border-radius: 3px; transition: width .3s; }
+
+  .types { margin: 0 4px; }
+  .verdict { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 600; }
+  .badge { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; }
+  .badge.ok { background: rgba(76, 217, 100, .15); color: var(--green); }
+  .badge.no { background: rgba(255, 107, 107, .15); color: var(--red); }
+  .row { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); margin: 5px 0; }
+  .row .bar { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+  .row .bar div { height: 100%; background: #4a5462; border-radius: 4px; transition: width .3s; }
+  .row.top { color: var(--text); }
+  .row.top .bar div { background: var(--accent); }
+  .row .p { text-align: right; font-variant-numeric: tabular-nums; }
+  .input-note { color: var(--muted); font-size: 14px; margin: 14px 4px 0; }
+  .input-note b { color: var(--text); font-weight: 600; }
+
+  footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; color: var(--muted); font-size: 14px; margin-top: 18px; }
+  kbd { font: 12px Consolas, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  @media (max-width: 900px) { #panels { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { #panels { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
-<h1>Where is the tumor and what type is it?</h1>
-<div class="controls">
-  <label>Tumor type
-    <select id="type"><option value="">all</option><option>meningioma</option><option>glioma</option><option>pituitary</option></select>
-  </label>
-  <button id="prev">Previous</button>
-  <button id="next">Next</button>
-  <button id="random">Random image</button>
-  <button id="open">Your image…</button><input type="file" id="file" accept="image/*" hidden>
-  <label><input type="checkbox" id="true" checked> show the true tumor</label>
-  <label>Tumor if probability is above <input type="range" id="threshold" min="0.05" max="0.95" step="0.05" value="0.5"> <span id="value">0.50</span></label>
+<div class="page">
+  <header>
+    <div>
+      <h1>Where is the tumor, and what type is it?</h1>
+      <div class="sub">MRI slices of test patients. Neither network saw them during training.</div>
+    </div>
+    <div class="legend">
+      <span><i class="dot green"></i>drawn by doctors</span>
+      <span><i class="dot orange"></i>found by the network</span>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="seg" id="type">
+      <button data-type="" class="on">All</button>
+      <button data-type="meningioma">Meningioma</button>
+      <button data-type="glioma">Glioma</button>
+      <button data-type="pituitary">Pituitary</button>
+    </div>
+    <button class="btn" id="prev" title="Previous (←)">‹</button>
+    <button class="btn" id="next" title="Next (→)">›</button>
+    <button class="btn" id="random" title="Random (R)">Random image</button>
+    <div class="spacer"></div>
+    <label class="switch"><input type="checkbox" id="true" checked><span class="track"></span>True outline</label>
+    <button class="btn primary" id="open">Upload image</button><input type="file" id="file" accept="image/*" hidden>
+  </div>
+
+  <div id="panels"></div>
+
+  <footer>
+    <span id="info"></span>
+    <span><kbd>←</kbd> <kbd>→</kbd> next image &nbsp; <kbd>R</kbd> random</span>
+  </footer>
 </div>
-<div id="panels"></div>
-<p id="info"></p>
-<p><span class="green">Green line</span>: tumor drawn by doctors. <span class="orange">Orange</span>: pixels marked by the network.
-Both networks give every pixel a tumor probability from 0 to 1. The slider sets the limit for both, 0.50 is the standard.
-Both also name the tumor type; the slider does not change it.</p>
 <script>
 const $ = id => document.getElementById(id);
 let all = [], list = [], index = 0, busy = false, again = false;
 let own = null;  // name of the uploaded picture, null = test images
+const TAGS = {"MRI slice": "input", "MLP": "baseline", "U-Net": "our model"};
 
-function typeText(types, truth) {
-  if (!types) return "";
-  const best = types.reduce((a, b) => b.p > a.p ? b : a), right = best.name === truth;
-  const mark = truth ? ` (${right ? "correct" : "wrong"})` : "", color = !truth ? "" : right ? "green" : "orange";
-  return `<div class="types"><b class="${color}">Type: ${best.name}${mark}</b><br>` +
-    types.map(t => `${t.name} ${(100 * t.p).toFixed(0)}%`).join(", ") + "</div>";
+function typeBlock(types, truth) {
+  const best = types.reduce((a, b) => b.p > a.p ? b : a);
+  const badge = !truth ? "" : best.name === truth ? '<span class="badge ok">correct</span>' : '<span class="badge no">wrong</span>';
+  return `<div class="types"><div class="verdict"><span>Type: ${best.name}</span>${badge}</div>` +
+    types.map(t => `<div class="row ${t === best ? "top" : ""}"><span>${t.name}</span>` +
+      `<div class="bar"><div style="width:${(100 * t.p).toFixed(1)}%"></div></div><span class="p">${(100 * t.p).toFixed(0)}%</span></div>`).join("") + "</div>";
+}
+
+function card(p, row) {
+  const top = `<div class="head"><h2>${p.name}</h2><span class="tag">${TAGS[p.name] || ""}</span></div><img src="${p.picture}" alt="${p.name}">`;
+  if (!p.types)  // the input image
+    return `<div class="card">${top}<div class="input-note">${row
+      ? `True type: <b>${row.type}</b><br>Image ${row.file}, ${list.indexOf(row) + 1} of ${list.length}`
+      : `Your image: <b>${own}</b><br>No doctor's outline, so no Dice score.`}</div></div>`;
+  const score = p.dice === null ? "" :
+    `<div class="score"><span class="label">Dice with the doctors' outline</span><span class="value">${p.dice.toFixed(2)}</span></div>` +
+    `<div class="meter"><div style="width:${100 * p.dice}%"></div></div>`;
+  return `<div class="card ${p.name === "U-Net" ? "best" : ""}">${top}${score || '<div style="height:14px"></div>'}${typeBlock(p.types, row && row.type)}</div>`;
 }
 
 async function show() {
-  $("value").textContent = (+$("threshold").value).toFixed(2);
   if (busy) { again = true; return; }  // one request at a time, then the newest state
   busy = true;
-  const row = own === null ? list[index] : null, name = own;
-  const url = `/predict?${row ? "file=" + row.file : "upload=1"}&threshold=${$("threshold").value}&true=${$("true").checked ? 1 : 0}`;
+  $("panels").classList.add("loading");
+  const row = own === null ? list[index] : null;
+  const url = `/predict?${row ? "file=" + row.file : "upload=1"}&true=${$("true").checked ? 1 : 0}`;
   try {
     const data = await (await fetch(url)).json();
-    $("panels").innerHTML = data.panels.map(p =>
-      `<div><h2>${p.name}</h2><img src="${p.picture}" alt="${p.name}"><div class="dice">${p.dice === null ? "" : "Dice " + p.dice.toFixed(2)}</div>${typeText(p.types, row && row.type)}</div>`).join("");
+    $("panels").innerHTML = data.panels.map(p => card(p, row)).join("");
     $("true").disabled = !row;
-    $("info").textContent = row ? `Test image ${row.file}, true type: ${row.type} (${list.indexOf(row) + 1} of ${list.length})`
-      : `Your image: ${name}. The true tumor is not known, so there is no Dice. The networks learned only on MRI slices with a tumor (T1 with contrast) ` +
-        "and always name one of three types, also for a healthy brain or another picture. Not a medical tool.";
+    $("info").textContent = row ? "A pixel counts as tumor when the network gives it a probability above 0.5."
+      : "The networks learned only on T1 contrast MRI slices with a tumor and always name one of three types, also for other pictures. Not a medical tool.";
   } finally {
     busy = false;
+    $("panels").classList.remove("loading");
     if (again) { again = false; show(); }
   }
 }
@@ -84,8 +172,16 @@ $("prev").onclick = () => move(-1);
 $("next").onclick = () => move(1);
 $("random").onclick = random;
 $("true").onchange = show;
-$("threshold").oninput = show;
-$("type").onchange = () => { list = all.filter(r => !$("type").value || r.type === $("type").value); random(); };
+document.querySelectorAll("#type button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#type button").forEach(x => x.classList.toggle("on", x === b));
+  list = all.filter(r => !b.dataset.type || r.type === b.dataset.type);
+  random();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") move(1);
+  else if (e.key === "ArrowLeft") move(-1);
+  else if (e.key.toLowerCase() === "r") random();
+});
 
 fetch("/list").then(r => r.json()).then(data => { list = all = data; index = Math.max(0, all.findIndex(r => r.file === "243.png")); show(); });
 </script>
